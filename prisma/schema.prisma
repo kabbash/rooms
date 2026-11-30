@@ -17,9 +17,54 @@ datasource db {
 // ─── Catalog ─────────────────────────────────────────────────────────────────
 
 enum BookingType {
-  WHOLE_ROOM      // standard meeting rooms
-  SEAT_LEVEL      // Silent Room: each seat booked independently
+  WHOLE_ROOM // standard meeting rooms
+  SEAT_LEVEL // Silent Room: each seat booked independently
   SINGLE_OCCUPANT // Silent Boxes
+}
+
+enum UserRole {
+  EMPLOYEE
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  role      UserRole
+  photoUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  heldBookings    Booking[] @relation("BookingHolder")
+  createdBookings Booking[] @relation("BookingCreator")
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  roomId      String
+  seatId      String?
+  holderId    String
+  createdById String
+  startsAt    DateTime      @db.Timestamptz(3)
+  endsAt      DateTime      @db.Timestamptz(3)
+  status      BookingStatus @default(CONFIRMED)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  cancelledAt DateTime?     @db.Timestamptz(3)
+
+  room      Room  @relation(fields: [roomId], references: [id])
+  seat      Seat? @relation(fields: [seatId], references: [id])
+  holder    User  @relation("BookingHolder", fields: [holderId], references: [id])
+  createdBy User  @relation("BookingCreator", fields: [createdById], references: [id])
+
+  @@index([roomId, startsAt])
+  @@index([holderId, startsAt])
 }
 
 model Floor {
@@ -40,18 +85,20 @@ model Room {
   floorId     String
   floor       Floor       @relation(fields: [floorId], references: [id])
   seats       Seat[]
+  bookings    Booking[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 }
 
 model Seat {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   roomId    String
   number    Int
-  isActive  Boolean  @default(true)
-  room      Room     @relation(fields: [roomId], references: [id])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isActive  Boolean   @default(true)
+  room      Room      @relation(fields: [roomId], references: [id])
+  bookings  Booking[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@unique([roomId, number])
 }
