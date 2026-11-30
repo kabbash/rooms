@@ -57,6 +57,13 @@ const floor2: {
   },
 ];
 
+const equipmentItems = [
+  { name: "Monitor", iconKey: "monitor", sortOrder: 0 },
+  { name: "HDMI", iconKey: "plug", sortOrder: 1 },
+  { name: "Mouse and Keyboard", iconKey: "keyboard", sortOrder: 2 },
+  { name: "Whiteboard", iconKey: "presentation", sortOrder: 3 },
+];
+
 async function main() {
   // `--if-empty` (used on every cloud deploy): only seed a brand-new database, so data
   // the team entered on dev survives deploys. Re-seed on purpose with plain `db:seed`.
@@ -102,6 +109,24 @@ async function main() {
       role: "ADMIN",
     },
   });
+  // Create equipment definitions without creating duplicates on repeated seed runs.
+  const equipmentByName = new Map<string, string>();
+
+  for (const item of equipmentItems) {
+    const equipment = await prisma.equipment.upsert({
+      where: { name: item.name },
+      update: {
+        iconKey: item.iconKey,
+        sortOrder: item.sortOrder,
+      },
+      create: item,
+    });
+
+    equipmentByName.set(equipment.name, equipment.id);
+  }
+
+  const roomsByCode = new Map<string, string>();
+  let silentRoomId: string | undefined;
 
   for (const [i, r] of floor2.entries()) {
     const room = await prisma.room.upsert({
@@ -114,6 +139,12 @@ async function main() {
       },
       create: { ...r, sortOrder: i, floorId: f2.id },
     });
+
+    roomsByCode.set(room.code, room.id);
+
+    if (r.code === "Silent Room") {
+      silentRoomId = room.id;
+    }
 
     if (r.bookingType === "SEAT_LEVEL") {
       for (let number = 1; number <= r.capacity; number++) {
@@ -198,7 +229,62 @@ async function main() {
     });
   }
 
-  console.log(`Seeded 2 floors and ${floor2.length} rooms.`);
+  // PLACEHOLDER assignments only — these are examples, not confirmed office inventory.
+  const placeholderRoomAssignments = [
+    {
+      roomCode: "Maadi Office-2-1",
+      equipmentName: "Monitor",
+    },
+    {
+      roomCode: "Maadi Office-2-1",
+      equipmentName: "HDMI",
+    },
+    {
+      roomCode: "Maadi Office-2-2",
+      equipmentName: "Whiteboard",
+    },
+  ];
+
+  await prisma.roomEquipment.createMany({
+    data: placeholderRoomAssignments.map((assignment) => ({
+      roomId: roomsByCode.get(assignment.roomCode)!,
+      equipmentId: equipmentByName.get(assignment.equipmentName)!,
+    })),
+    skipDuplicates: true,
+  });
+
+  // PLACEHOLDER seat assignments for a couple of Silent Room seats.
+  if (silentRoomId) {
+    const silentSeats = await prisma.seat.findMany({
+      where: {
+        roomId: silentRoomId,
+        number: { in: [1, 2] },
+      },
+      select: {
+        id: true,
+        number: true,
+      },
+    });
+
+    const placeholderSeatAssignments = [
+      { seatNumber: 1, equipmentName: "Monitor" },
+      { seatNumber: 2, equipmentName: "Mouse and Keyboard" },
+    ];
+
+    await prisma.seatEquipment.createMany({
+      data: placeholderSeatAssignments.map((assignment) => ({
+        seatId: silentSeats.find(
+          (seat) => seat.number === assignment.seatNumber,
+        )!.id,
+        equipmentId: equipmentByName.get(assignment.equipmentName)!,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  console.log(
+    `Seeded 2 floors, ${floor2.length} rooms, and ${equipmentItems.length} equipment items.`,
+  );
 }
 
 main()

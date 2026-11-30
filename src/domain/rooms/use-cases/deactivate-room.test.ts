@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Room } from "@/domain/rooms/rooms.types";
 
 // Replace the repositories with fakes: no database needed to test a use case.
-vi.mock("@/repositories/rooms/queries/find-room-by-id", () => ({ findRoomById: vi.fn() }));
-vi.mock("@/repositories/rooms/mutations/set-room-active", () => ({ setRoomActive: vi.fn() }));
+vi.mock("@/repositories/rooms/queries/find-room-by-id", () => ({
+  findRoomById: vi.fn(),
+}));
+vi.mock("@/repositories/rooms/mutations/set-room-active", () => ({
+  setRoomActive: vi.fn(),
+}));
 
 import { setRoomActive } from "@/repositories/rooms/mutations/set-room-active";
 import { findRoomById } from "@/repositories/rooms/queries/find-room-by-id";
@@ -17,6 +21,7 @@ const cairo: Room = {
   bookingType: "WHOLE_ROOM",
   floorNumber: 2,
   isActive: true,
+  equipment: [],
 };
 
 beforeEach(() => {
@@ -45,6 +50,9 @@ describe("deactivateRoom", () => {
   it("reports a missing room", async () => {
     vi.mocked(findRoomById).mockResolvedValue(null);
 
-    expect(await deactivateRoom("nope")).toEqual({ ok: false, error: "Room not found." });
+    expect(await deactivateRoom("nope")).toEqual({
+      ok: false,
+      error: "Room not found.",
+    });
   });
 });
