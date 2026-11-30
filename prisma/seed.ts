@@ -77,6 +77,32 @@ async function main() {
     create: { number: 2, name: "Floor 2" },
   });
 
+  const employee = await prisma.user.upsert({
+    where: { email: "dev.employee@rooms.local" },
+    update: {
+      name: "Dev Employee",
+      role: "EMPLOYEE",
+    },
+    create: {
+      name: "Dev Employee",
+      email: "dev.employee@rooms.local",
+      role: "EMPLOYEE",
+    },
+  });
+
+  const admin = await prisma.user.upsert({
+    where: { email: "dev.admin@rooms.local" },
+    update: {
+      name: "Dev Admin",
+      role: "ADMIN",
+    },
+    create: {
+      name: "Dev Admin",
+      email: "dev.admin@rooms.local",
+      role: "ADMIN",
+    },
+  });
+
   for (const [i, r] of floor2.entries()) {
     const room = await prisma.room.upsert({
       where: { code: r.code },
@@ -106,6 +132,70 @@ async function main() {
         });
       }
     }
+  }
+
+  const cairoRoom = await prisma.room.findUniqueOrThrow({
+    where: { code: "Maadi Office-2-1" },
+  });
+
+  const silentRoom = await prisma.room.findUniqueOrThrow({
+    where: { code: "Silent Room" },
+  });
+
+  const silentSeat = await prisma.seat.findFirstOrThrow({
+    where: {
+      roomId: silentRoom.id,
+      number: 1,
+    },
+  });
+
+  const silentBox = await prisma.room.findUniqueOrThrow({
+    where: { code: "Silent Box 1" },
+  });
+
+  const now = new Date();
+  const startsAt = new Date(now);
+  startsAt.setUTCDate(startsAt.getUTCDate() + 1);
+  startsAt.setUTCHours(8, 0, 0, 0);
+
+  const endsAt = new Date(startsAt);
+  endsAt.setUTCHours(9, 0, 0, 0);
+
+  const bookings = [
+    {
+      id: "seed-cairo-booking",
+      roomId: cairoRoom.id,
+      seatId: null,
+      holderId: employee.id,
+      createdById: admin.id,
+      startsAt,
+      endsAt,
+    },
+    {
+      id: "seed-silent-seat-booking",
+      roomId: silentRoom.id,
+      seatId: silentSeat.id,
+      holderId: employee.id,
+      createdById: employee.id,
+      startsAt: new Date(startsAt.getTime() + 60 * 60 * 1000),
+      endsAt: new Date(endsAt.getTime() + 60 * 60 * 1000),
+    },
+    {
+      id: "seed-silent-box-booking",
+      roomId: silentBox.id,
+      seatId: null,
+      holderId: employee.id,
+      createdById: employee.id,
+      startsAt: new Date(startsAt.getTime() + 2 * 60 * 60 * 1000),
+      endsAt: new Date(endsAt.getTime() + 2 * 60 * 60 * 1000),
+    },
+  ];
+  for (const booking of bookings) {
+    await prisma.booking.upsert({
+      where: { id: booking.id },
+      update: booking,
+      create: booking,
+    });
   }
 
   console.log(`Seeded 2 floors and ${floor2.length} rooms.`);
