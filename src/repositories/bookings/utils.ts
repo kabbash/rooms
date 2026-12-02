@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Booking } from "@/domain/bookings/bookings.types";
+import { SlotTakenError } from "@/domain/bookings/bookings.types";
 
 export const bookingSelect = {
   id: true,
@@ -34,4 +35,21 @@ export function toBooking(row: BookingRow): Booking {
     updatedAt: row.updatedAt,
     cancelledAt: row.cancelledAt,
   };
+}
+
+export function mapBookingError(error: unknown): never {
+  if (typeof error === "object" && error !== null) {
+    const cause = "cause" in error ? error.cause : undefined;
+
+    if (
+      typeof cause === "object" &&
+      cause !== null &&
+      "originalCode" in cause &&
+      cause.originalCode === "23P01"
+    ) {
+      throw new SlotTakenError();
+    }
+  }
+
+  throw error;
 }

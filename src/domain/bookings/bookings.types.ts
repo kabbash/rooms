@@ -2,6 +2,13 @@ import { z } from "zod";
 
 export type BookingStatus = "CONFIRMED" | "CANCELLED";
 
+export class SlotTakenError extends Error {
+  constructor() {
+    super("This slot is already booked.");
+    this.name = "SlotTakenError";
+  }
+}
+
 export type Booking = {
   id: string;
   roomId: string;
