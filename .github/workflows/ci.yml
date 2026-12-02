@@ -33,6 +33,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://rooms:rooms@localhost:5432/rooms?schema=public
       NEXT_TELEMETRY_DISABLED: 1
+      AUTH_MODE: dev
+      DEV_USER_EMAIL: dev.employee@rooms.local
 
     steps:
       - uses: actions/checkout@v4
