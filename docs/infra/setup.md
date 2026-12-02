@@ -134,18 +134,18 @@ To rotate a value later: `printf '%s' "$NEW" | gcloud secrets versions add <name
 
 **Settings → Secrets and variables → Actions → Variables** (repository variables, not secrets):
 
-| Variable | Value |
-|---|---|
-| `GCP_PROJECT_ID` | `rc-rooms` |
-| `GCP_REGION` | `europe-west3` |
+| Variable           | Value                                               |
+| ------------------ | --------------------------------------------------- |
+| `GCP_PROJECT_ID`   | `rc-rooms`                                          |
+| `GCP_REGION`       | `europe-west3`                                      |
 | `GCP_WIF_PROVIDER` | output of step 4, `projects/…/providers/rooms-repo` |
-| `GCP_DEPLOYER_SA` | `rooms-deployer@rc-rooms.iam.gserviceaccount.com` |
-| `GCP_RUNTIME_SA` | `rooms-runtime@rc-rooms.iam.gserviceaccount.com` |
-| `BASIC_AUTH_USER` | *(optional, default `remotecoders`)* |
+| `GCP_DEPLOYER_SA`  | `rooms-deployer@rc-rooms.iam.gserviceaccount.com`   |
+| `GCP_RUNTIME_SA`   | `rooms-runtime@rc-rooms.iam.gserviceaccount.com`    |
+| `BASIC_AUTH_USER`  | _(optional, default `remotecoders`)_                |
 
 **Settings → Environments:**
 
-- **`dev`**: Deployment branches and tags → *Selected* → `main`.
+- **`dev`**: Deployment branches and tags → _Selected_ → `main`.
 - **`staging`**: Required reviewers → you (and the PO, if they're a collaborator).
   Deployment branches and tags → `main` and tag pattern `v*`.
 
@@ -154,6 +154,27 @@ To rotate a value later: `printf '%s' "$NEW" | gcloud secrets versions add <name
 
 **Settings → Rules → Rulesets** → new branch ruleset for `main`: require a pull request and the
 status check **Lint, typecheck, test, build**.
+
+### Auth configuration
+
+Set these as **Environment variables** (not secrets) under each GitHub Environment:
+
+| Environment | Variable         | Value                                          |
+| ----------- | ---------------- | ---------------------------------------------- |
+| `dev`       | `AUTH_MODE`      | `dev`                                          |
+| `dev`       | `DEV_USER_EMAIL` | `dev.employee@rooms.local`                     |
+| `staging`   | `AUTH_MODE`      | `dev`                                          |
+| `staging`   | `DEV_USER_EMAIL` | Email of the seeded user the PO should test as |
+
+Both `dev` and `staging` use the development auth stub until RC Portal SSO is implemented.
+
+To configure them, go to **Settings → Environments → dev/staging → Environment variables**.
+
+For local development, set `AUTH_MODE=dev` and `DEV_USER_EMAIL` in `.env`. The default seeded employee is `dev.employee@rooms.local`.
+
+To switch between employee and admin, change `DEV_USER_EMAIL` to the email of the corresponding seeded user, then restart the local app or redeploy the cloud environment.
+
+Production must use `AUTH_MODE=sso`. The development auth stub must never be enabled in production.
 
 ## 8. First deploy
 
@@ -165,12 +186,12 @@ status check **Lint, typecheck, test, build**.
 
 ## Day-to-day
 
-| I want to… | Do this |
-|---|---|
-| Ship to dev | Merge a PR to `main` |
-| Ship to staging | Actions → *Promote to staging* → Run (or `git tag v0.x.0 && git push --tags`) |
-| Re-seed dev (keeps other data) | Actions → *Dev database* → Run workflow → **seed** |
-| Wipe dev and start fresh | Actions → *Dev database* → Run workflow → **reset**, type `dev` to confirm |
-| Roll back | Cloud Run console → service → Revisions → route 100% to the previous one |
-| See logs | Cloud Run console → service → **Logs** |
-| Check health | `curl https://<service-url>/api/health` |
+| I want to…                     | Do this                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------- |
+| Ship to dev                    | Merge a PR to `main`                                                          |
+| Ship to staging                | Actions → _Promote to staging_ → Run (or `git tag v0.x.0 && git push --tags`) |
+| Re-seed dev (keeps other data) | Actions → _Dev database_ → Run workflow → **seed**                            |
+| Wipe dev and start fresh       | Actions → _Dev database_ → Run workflow → **reset**, type `dev` to confirm    |
+| Roll back                      | Cloud Run console → service → Revisions → route 100% to the previous one      |
+| See logs                       | Cloud Run console → service → **Logs**                                        |
+| Check health                   | `curl https://<service-url>/api/health`                                       |
