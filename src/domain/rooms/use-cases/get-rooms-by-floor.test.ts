@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Room } from "@/domain/rooms/rooms.types";
 
 // Replace the repository with a fake: no database needed to test a use case.
-vi.mock("@/repositories/rooms/queries/find-active-rooms", () => ({ findActiveRooms: vi.fn() }));
+vi.mock("@/repositories/rooms/queries/find-active-rooms", () => ({
+  findActiveRooms: vi.fn(),
+}));
 
 import { findActiveRooms } from "@/repositories/rooms/queries/find-active-rooms";
 import { getRoomsByFloor } from "./get-rooms-by-floor";
@@ -15,6 +17,7 @@ const cairo: Room = {
   bookingType: "WHOLE_ROOM",
   floorNumber: 2,
   isActive: true,
+  equipment: [],
 };
 
 describe("getRoomsByFloor", () => {
@@ -33,6 +36,7 @@ describe("getRoomsByFloor", () => {
             displayName: "Cairo",
             capacityLabel: "Up to 9 people",
             bookingType: "WHOLE_ROOM",
+            equipment: [],
           },
         ],
       },

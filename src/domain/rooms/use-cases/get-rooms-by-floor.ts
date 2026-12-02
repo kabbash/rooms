@@ -1,6 +1,10 @@
 import "server-only";
 import { findActiveRooms } from "@/repositories/rooms/queries/find-active-rooms";
-import { capacityLabel, groupByFloor, roomDisplayName } from "@/domain/rooms/rooms.rules";
+import {
+  capacityLabel,
+  groupByFloor,
+  roomDisplayName,
+} from "@/domain/rooms/rooms.rules";
 import type { FloorDto, Room, RoomCardDto } from "@/domain/rooms/rooms.types";
 
 /**
@@ -20,6 +24,7 @@ function toRoomCardDto(room: Room): RoomCardDto {
     displayName: roomDisplayName(room),
     capacityLabel: capacityLabel(room),
     bookingType: room.bookingType,
+    equipment: room.equipment,
   };
 }
 

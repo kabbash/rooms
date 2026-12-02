@@ -4,17 +4,12 @@ import { EquipmentTag } from "@/components/ui/equipment-tag";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { RoomCardDto } from "@/domain/rooms/rooms.types";
-import type { ReactNode } from "react";
 
 type RoomCardProps = {
   room: RoomCardDto;
   state?: "available" | "booked" | "yours";
   icon?: "door" | "seat";
   floor: number;
-  equipment?: {
-    icon: ReactNode;
-    label: string;
-  }[];
   freeUntil?: string;
   booking?: {
     holder: string;
@@ -33,7 +28,6 @@ export function RoomCard({
   state,
   icon = "door",
   floor,
-  equipment = [],
   freeUntil,
   booking,
   nextFreeAt,
@@ -77,14 +71,15 @@ export function RoomCard({
           <span>Floor {floor}</span>
         </div>
       </div>
+
       {/* Equipment */}
-      {equipment.length > 0 && (
+      {room.equipment.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {equipment.map((item) => (
+          {room.equipment.map((item) => (
             <EquipmentTag
-              key={item.label}
-              icon={item.icon}
-              label={item.label}
+              key={item.name}
+              iconKey={item.iconKey}
+              label={item.name}
             />
           ))}
         </div>

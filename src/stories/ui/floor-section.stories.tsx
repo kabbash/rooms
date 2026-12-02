@@ -22,6 +22,7 @@ export const Default: Story = {
           displayName: "Cairo",
           capacityLabel: "Up to 9 people",
           bookingType: "WHOLE_ROOM",
+          equipment: [],
         },
         {
           id: "room-2",
@@ -29,6 +30,7 @@ export const Default: Story = {
           displayName: "Sanaa",
           capacityLabel: "Up to 5 people",
           bookingType: "WHOLE_ROOM",
+          equipment: [],
         },
       ],
     },

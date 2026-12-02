@@ -11,6 +11,11 @@ import { z } from "zod";
 
 export type BookingType = "WHOLE_ROOM" | "SEAT_LEVEL" | "SINGLE_OCCUPANT";
 
+export type EquipmentInfo = {
+  name: string;
+  iconKey: string;
+};
+
 // ─── Entity ──────────────────────────────────────────────────────────────────
 
 export type Room = {
@@ -21,6 +26,7 @@ export type Room = {
   bookingType: BookingType;
   floorNumber: number;
   isActive: boolean;
+  equipment: EquipmentInfo[];
 };
 
 export type Seat = {
@@ -28,6 +34,7 @@ export type Seat = {
   roomId: string;
   number: number;
   isActive: boolean;
+  equipment: EquipmentInfo[];
 };
 
 // ─── DTOs ────────────────────────────────────────────────────────────────────
@@ -38,12 +45,14 @@ export type RoomCardDto = {
   displayName: string;
   capacityLabel: string;
   bookingType: BookingType;
+  equipment: EquipmentInfo[];
 };
 
 export type SeatDto = {
   id: string;
   number: number;
   isActive: boolean;
+  equipment: EquipmentInfo[];
 };
 
 export type FloorDto = {

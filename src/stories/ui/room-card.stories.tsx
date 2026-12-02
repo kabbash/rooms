@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { Icon } from "@/components/ui/icon";
 import { RoomCard } from "../../components/rooms/room-card";
 
 const meta = {
@@ -18,19 +17,17 @@ const cairoRoom = {
   displayName: "Cairo",
   capacityLabel: "Up to 9 people",
   bookingType: "WHOLE_ROOM" as const,
+  equipment: [
+    { name: "Monitor", iconKey: "monitor" },
+    { name: "HDMI", iconKey: "plug" },
+    { name: "Whiteboard", iconKey: "presentation" },
+  ],
 };
-
-const equipment = [
-  { icon: <Icon name="monitor" size={16} />, label: "Monitor" },
-  { icon: <Icon name="plug" size={16} />, label: "HDMI" },
-  { icon: <Icon name="presentation" size={16} />, label: "Whiteboard" },
-];
 
 export const Available: Story = {
   args: {
     room: cairoRoom,
     state: "available",
-    equipment,
     floor: 2,
     freeUntil: "14:00",
   },
@@ -40,7 +37,6 @@ export const Booked: Story = {
   args: {
     room: cairoRoom,
     state: "booked",
-    equipment,
     floor: 2,
     booking: {
       holder: "Saria AlAbbar",
@@ -56,7 +52,6 @@ export const YourBooking: Story = {
   args: {
     room: cairoRoom,
     state: "yours",
-    equipment,
     floor: 2,
     booking: {
       holder: "You",
@@ -76,6 +71,7 @@ export const SilentBox: Story = {
       displayName: "Silent Box 1",
       capacityLabel: "1 person",
       bookingType: "SINGLE_OCCUPANT" as const,
+      equipment: [],
     },
     state: "available",
     floor: 2,
@@ -91,7 +87,6 @@ export const LongName: Story = {
       displayName: "Cairo Meeting Room - Long Name Example",
     },
     state: "available",
-    equipment,
     floor: 2,
     freeUntil: "14:00",
   },

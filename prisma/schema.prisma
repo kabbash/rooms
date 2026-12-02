@@ -88,19 +88,51 @@ model Room {
   bookings    Booking[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+  roomEquipment RoomEquipment[]
 }
 
 model Seat {
   id        String    @id @default(cuid())
   roomId    String
   number    Int
-  isActive  Boolean   @default(true)
-  room      Room      @relation(fields: [roomId], references: [id])
+  isActive  Boolean  @default(true)
+  room      Room     @relation(fields: [roomId], references: [id])
   bookings  Booking[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  seatEquipment SeatEquipment[]
 
   @@unique([roomId, number])
+}
+
+model Equipment {
+  id        String @id @default(cuid())
+  name      String @unique
+  iconKey   String
+  sortOrder Int    @default(0)
+
+  rooms RoomEquipment[]
+  seats SeatEquipment[]
+}
+
+model RoomEquipment {
+  roomId      String
+  equipmentId String
+
+  room      Room      @relation(fields: [roomId], references: [id])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@id([roomId, equipmentId])
+}
+
+model SeatEquipment {
+  seatId      String
+  equipmentId String
+
+  seat      Seat      @relation(fields: [seatId], references: [id])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@id([seatId, equipmentId])
 }
 
 // TODO(bookings): model Booking { ... }      — see docs/adr/0001-app-structure.md
