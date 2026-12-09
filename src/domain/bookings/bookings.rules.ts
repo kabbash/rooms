@@ -1,4 +1,5 @@
 import { toOfficeTime } from "../../lib/time";
+import type { BookingStatus } from "./bookings.types";
 
 const OFFICE_START_MINUTES = 9 * 60;
 const OFFICE_END_MINUTES = 18 * 60;
@@ -37,4 +38,109 @@ export function isValidBookingTime(
     startMinutes >= OFFICE_START_MINUTES && endMinutes <= OFFICE_END_MINUTES;
 
   return isSameOfficeDay && isOnTimeGrid && isWithinOfficeHours;
+}
+
+type RoomStatusInput = {
+  id: string;
+  bookingType: "WHOLE_ROOM" | "SEAT_LEVEL" | "SINGLE_OCCUPANT";
+  seats: {
+    id: string;
+    isActive: boolean;
+  }[];
+};
+
+type RoomBookingAt = {
+  id: string;
+  roomId: string;
+  seatId: string | null;
+  holderId: string;
+  startsAt: Date;
+  endsAt: Date;
+  status: BookingStatus;
+  holderName: string;
+  holderPhotoUrl: string | null;
+};
+
+type RoomStatusResult = {
+  status: "AVAILABLE" | "BOOKED" | "YOURS";
+  freeUntil: Date | null;
+  currentBookings: {
+    holderName: string;
+    holderPhotoUrl: string | null;
+    startsAt: Date;
+    endsAt: Date;
+  }[];
+  seats: {
+    available: number;
+    total: number;
+  } | null;
+};
+
+export function roomStatusAt(
+  room: RoomStatusInput,
+  bookings: RoomBookingAt[],
+  at: Date,
+  userId: string | null,
+): RoomStatusResult {
+  const roomBookings = bookings.filter(
+    (booking) => booking.roomId === room.id && booking.status === "CONFIRMED",
+  );
+
+  const activeBookings = roomBookings.filter(
+    (booking) => booking.startsAt <= at && booking.endsAt > at,
+  );
+
+  const currentBookings =
+    room.bookingType === "SEAT_LEVEL"
+      ? activeBookings.filter(
+          (booking) =>
+            booking.seatId !== null &&
+            room.seats.some(
+              (seat) => seat.id === booking.seatId && seat.isActive,
+            ),
+        )
+      : activeBookings;
+
+  const isYours = currentBookings.some(
+    (booking) => booking.holderId === userId && userId !== null,
+  );
+
+  if (room.bookingType === "SEAT_LEVEL") {
+    const activeSeats = room.seats.filter((seat) => seat.isActive);
+    const occupiedSeatIds = new Set(
+      currentBookings.map((booking) => booking.seatId),
+    );
+
+    const total = activeSeats.length;
+    const available = total - occupiedSeatIds.size;
+
+    return {
+      status: isYours ? "YOURS" : available > 0 ? "AVAILABLE" : "BOOKED",
+      freeUntil: null,
+      currentBookings: currentBookings.map((booking) => ({
+        holderName: booking.holderName,
+        holderPhotoUrl: booking.holderPhotoUrl,
+        startsAt: booking.startsAt,
+        endsAt: booking.endsAt,
+      })),
+      seats: { available, total },
+    };
+  }
+  const nextBooking = roomBookings
+    .filter((booking) => booking.startsAt > at)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0];
+
+  const currentBooking = currentBookings[0];
+
+  return {
+    status: currentBooking ? (isYours ? "YOURS" : "BOOKED") : "AVAILABLE",
+    freeUntil: currentBooking ? null : (nextBooking?.startsAt ?? null),
+    currentBookings: currentBookings.map((booking) => ({
+      holderName: booking.holderName,
+      holderPhotoUrl: booking.holderPhotoUrl,
+      startsAt: booking.startsAt,
+      endsAt: booking.endsAt,
+    })),
+    seats: null,
+  };
 }

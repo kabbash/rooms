@@ -22,6 +22,10 @@ const cairoRoom = {
     { name: "HDMI", iconKey: "plug" },
     { name: "Whiteboard", iconKey: "presentation" },
   ],
+  status: "AVAILABLE" as const,
+  freeUntil: null,
+  currentBooking: [],
+  seats: null,
 };
 
 export const Available: Story = {
@@ -72,6 +76,10 @@ export const SilentBox: Story = {
       capacityLabel: "1 person",
       bookingType: "SINGLE_OCCUPANT" as const,
       equipment: [],
+      status: "AVAILABLE" as const,
+      freeUntil: null,
+      currentBooking: [],
+      seats: null,
     },
     state: "available",
     floor: 2,

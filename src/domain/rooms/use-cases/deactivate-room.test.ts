@@ -22,6 +22,7 @@ const cairo: Room = {
   floorNumber: 2,
   isActive: true,
   equipment: [],
+  seats: [],
 };
 
 beforeEach(() => {
