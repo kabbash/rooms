@@ -5,6 +5,100 @@ export function toOfficeTime(date: Date, tz: string): TZDate {
   return new TZDate(date.getTime(), tz);
 }
 
+/** Office-local date/time strings for comparisons and date/time picker defaults. */
+export function getOfficeLocalDateTime(
+  date: Date,
+  tz: string,
+): { date: string; time: string } {
+  const officeDate = toOfficeTime(date, tz);
+  const year = officeDate.getFullYear();
+  const month = String(officeDate.getMonth() + 1).padStart(2, "0");
+  const day = String(officeDate.getDate()).padStart(2, "0");
+
+  return {
+    date: `${year}-${month}-${day}`,
+    time: formatOfficeTime(date, tz),
+  };
+}
+
+/** True when an office-local date and time have already passed. */
+export function isOfficeDateTimeInPast(
+  day: string,
+  time: string,
+  now: Date,
+  tz: string,
+): boolean {
+  const current = getOfficeLocalDateTime(now, tz);
+  if (day < current.date) return true;
+  if (day > current.date) return false;
+
+  try {
+    return fromOfficeLocal(day, time, tz).getTime() < now.getTime();
+  } catch {
+    return true;
+  }
+}
+
+/** All 96 quarter-hour options in a day, formatted as HH:mm. */
+export function getQuarterHourTimes(): string[] {
+  return Array.from({ length: 96 }, (_, index) => {
+    const minutes = index * 15;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  });
+}
+
+/**
+ * Today's choices begin at the next quarter-hour boundary. Future dates keep
+ * the full day; past dates have no valid choices.
+ */
+export function getAvailableBookingTimes(
+  day: string,
+  now: Date,
+  tz: string,
+): string[] {
+  const officeNow = toOfficeTime(now, tz);
+  const officeDate = getOfficeLocalDateTime(now, tz).date;
+
+  if (day < officeDate) return [];
+  if (day > officeDate) return getQuarterHourTimes();
+
+  const minutes = officeNow.getHours() * 60 + officeNow.getMinutes();
+  const hasSubMinuteTime = officeNow.getSeconds() > 0 || officeNow.getMilliseconds() > 0;
+  const firstAvailableMinute = Math.ceil((minutes + Number(hasSubMinuteTime)) / 15) * 15;
+
+  return getQuarterHourTimes().filter((time) => {
+    const [hour, minute] = time.split(":").map(Number);
+    return hour! * 60 + minute! >= firstAvailableMinute;
+  });
+}
+
+/** Date/time validation shared by the modal and deterministic unit tests. */
+export function getBookingDateTimeError(
+  day: string,
+  from: string,
+  to: string,
+  now: Date,
+  tz: string,
+): string | null {
+  if (!day || !from || !to) return "Choose a date, start time, and end time.";
+
+  try {
+    if (isOfficeDateTimeInPast(day, from, now, tz)) {
+      return "The selected start time has already passed. Choose a current or future time.";
+    }
+    if (isOfficeDateTimeInPast(day, to, now, tz)) {
+      return "The selected end time has already passed. Choose a current or future time.";
+    }
+    if (fromOfficeLocal(day, to, tz) <= fromOfficeLocal(day, from, tz)) {
+      return "The end time must be later than the start time.";
+    }
+  } catch {
+    return "Choose a valid date and time.";
+  }
+
+  return null;
+}
+
 export function fromOfficeLocal(day: string, time: string, tz: string): Date {
   const [year, month, dayOfMonth] = day.split("-").map(Number);
   const [hours, minutes] = time.split(":").map(Number);

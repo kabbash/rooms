@@ -14,6 +14,7 @@ interface SharedProps {
   readOnly?: boolean;
   placeholder?: string;
   className?: string;
+  popoverContainer?: Element;
 }
 
 interface OptionsProps extends SharedProps {
@@ -26,6 +27,7 @@ interface OptionsProps extends SharedProps {
 
 interface DateProps extends SharedProps {
   type: "date";
+  minValue?: string;
   value?: string;
   onChange?: (value: string) => void;
   options?: never;
@@ -45,6 +47,7 @@ export function SelectField(props: SelectFieldProps) {
         <SelectDate
           label={props.label}
           value={props.value}
+          minValue={props.minValue}
           onChange={props.onChange}
           placeholder={props.placeholder}
           error={props.error}
@@ -52,6 +55,7 @@ export function SelectField(props: SelectFieldProps) {
           readOnly={props.readOnly}
           className={props.className}
           descriptionId={description ? descriptionId : undefined}
+          popoverContainer={props.popoverContainer}
         />
       ) : (
         <SelectOptions
@@ -64,6 +68,7 @@ export function SelectField(props: SelectFieldProps) {
           icon={props.icon}
           className={props.className}
           descriptionId={description ? descriptionId : undefined}
+          popoverContainer={props.popoverContainer}
         />
       )}
 
