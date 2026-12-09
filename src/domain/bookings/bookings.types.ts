@@ -9,6 +9,37 @@ export class SlotTakenError extends Error {
   }
 }
 
+/** A person shown on an occupied seat. */
+export type SeatHolderDto = {
+  name: string;
+  photoUrl?: string | null;
+};
+
+/** Booking-facing seat availability data; selection is temporary UI state. */
+export type SeatAvailabilityDto =
+  | {
+      id: string;
+      number: number;
+      state: "free";
+    }
+  | {
+      id: string;
+      number: number;
+      state: "taken";
+      holder: SeatHolderDto;
+    }
+  | {
+      id: string;
+      number: number;
+      state: "yours";
+      holder?: SeatHolderDto;
+    };
+
+export type SeatAvailabilityState = SeatAvailabilityDto["state"];
+
+/** Visual states for a seat tile; `selected` is derived from the picker's value. */
+export type SeatVisualState = SeatAvailabilityState | "selected";
+
 export type Booking = {
   id: string;
   roomId: string;

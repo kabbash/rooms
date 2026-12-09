@@ -21,6 +21,7 @@ import { cn } from "@/lib/cn";
 interface SelectDateProps {
   label: string;
   value?: string;
+  minValue?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
   error?: string;
@@ -28,20 +29,24 @@ interface SelectDateProps {
   readOnly?: boolean;
   className?: string;
   descriptionId?: string;
+  popoverContainer?: Element;
 }
 
 export function SelectDate({
   label,
   value,
+  minValue,
   onChange,
   placeholder,
   error,
   disabled,
   readOnly,
   descriptionId,
+  popoverContainer,
   className,
 }: SelectDateProps) {
   const selectedDate = value ? parseDate(value) : null;
+  const minimumDate = minValue ? parseDate(minValue) : undefined;
 
   const formattedDate = selectedDate
     ? new Intl.DateTimeFormat("en-GB", {
@@ -67,6 +72,7 @@ export function SelectDate({
       isDisabled={disabled}
       isReadOnly={readOnly}
       value={selectedDate}
+      minValue={minimumDate}
       onChange={(date) => onChange?.(date?.toString() ?? "")}
       isInvalid={Boolean(error)}
       aria-describedby={descriptionId}
@@ -83,17 +89,17 @@ export function SelectDate({
           <Icon
             name="calendar"
             size={18}
-            className="shrink-0 text-fg-secondary"
+            className="flex size-[18px] shrink-0 items-center justify-center text-fg-secondary"
           />
 
-          <span className="text-body-md font-normal text-fg">
+          <span className="font-sans text-body-md font-normal leading-6 text-fg">
             {formattedDate}
           </span>
 
           <Icon
             name="chevron-down"
             size={18}
-            className="ml-auto shrink-0 text-fg-secondary"
+            className="ml-auto flex size-[18px] shrink-0 items-center justify-center text-fg-secondary"
           />
         </Button>
 
@@ -103,6 +109,7 @@ export function SelectDate({
       </Group>
 
       <Popover
+        UNSTABLE_portalContainer={popoverContainer}
         placement="bottom start"
         className="rounded-lg border border-line bg-surface p-4 shadow-lg"
       >
