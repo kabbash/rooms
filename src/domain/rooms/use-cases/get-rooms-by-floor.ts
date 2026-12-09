@@ -1,5 +1,10 @@
 import "server-only";
 import { findActiveRooms } from "@/repositories/rooms/queries/find-active-rooms";
+import { findBookingsInRange } from "@/repositories/bookings/queries/find-bookings-in-range";
+import { getSessionUser } from "@/repositories/auth/session";
+import { env } from "@/lib/env";
+import { officeDayRange } from "@/lib/time";
+import { roomStatusAt } from "@/domain/bookings/bookings.rules";
 import {
   capacityLabel,
   groupByFloor,
@@ -7,17 +12,29 @@ import {
 } from "@/domain/rooms/rooms.rules";
 import type { FloorDto, Room, RoomCardDto } from "@/domain/rooms/rooms.types";
 
-/**
- * USE CASE — one file per thing a user wants to do.
- *
- * A use case: loads data through repositories → asks the rules → saves through
- * repositories → returns a DTO or a Result.
- *
- * Called ONLY from entry points: pages/layouts/route handlers in app/, and actions/.
- * Never from components, and never from another use case.
- */
+function toRoomCardDto(
+  room: Room,
+  bookings: Awaited<ReturnType<typeof findBookingsInRange>>,
+  at: Date,
+  userId: string | null,
+): RoomCardDto {
+  const availability = roomStatusAt(
+    room,
+    bookings.map((booking) => ({
+      id: booking.id,
+      roomId: booking.roomId,
+      seatId: booking.seatId,
+      holderId: booking.holderId,
+      startsAt: booking.startsAt,
+      endsAt: booking.endsAt,
+      status: booking.status,
+      holderName: booking.holder.name,
+      holderPhotoUrl: booking.holder.photoUrl,
+    })),
+    at,
+    userId,
+  );
 
-function toRoomCardDto(room: Room): RoomCardDto {
   return {
     id: room.id,
     code: room.code,
@@ -25,14 +42,29 @@ function toRoomCardDto(room: Room): RoomCardDto {
     capacityLabel: capacityLabel(room),
     bookingType: room.bookingType,
     equipment: room.equipment,
+    status: availability.status,
+    freeUntil:
+      room.bookingType === "SEAT_LEVEL" ? null : availability.freeUntil,
+    currentBooking: availability.currentBookings,
+    seats: availability.seats,
   };
 }
 
-/** D1 — the Rooms page: active rooms, grouped by floor. */
-export async function getRoomsByFloor(): Promise<FloorDto[]> {
-  const rooms = await findActiveRooms();
+export async function getRoomsByFloor(
+  at: Date = new Date(),
+): Promise<FloorDto[]> {
+  const [rooms, user] = await Promise.all([
+    findActiveRooms(),
+    getSessionUser(),
+  ]);
+
+  const officeDay = officeDayRange(at, env.OFFICE_TIMEZONE);
+  const bookings = await findBookingsInRange(at, officeDay.end);
+
   return groupByFloor(rooms).map((floor) => ({
     floorNumber: floor.floorNumber,
-    rooms: floor.rooms.map(toRoomCardDto),
+    rooms: floor.rooms.map((room) =>
+      toRoomCardDto(room, bookings, at, user?.id ?? null),
+    ),
   }));
 }

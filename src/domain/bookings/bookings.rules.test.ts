@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import { roomStatusAt } from "./bookings.rules";
+
+type RoomInput = Parameters<typeof roomStatusAt>[0];
+type BookingInput = Parameters<typeof roomStatusAt>[1][number];
+
+const at = new Date("2026-12-08T10:00:00");
+
+const room = (overrides: Partial<RoomInput> = {}): RoomInput => ({
+  id: "r1",
+  bookingType: "WHOLE_ROOM",
+  seats: [],
+  ...overrides,
+});
+
+const booking = (overrides: Partial<BookingInput> = {}): BookingInput => ({
+  id: "b1",
+  roomId: "r1",
+  seatId: null,
+  holderId: "user-2",
+  startsAt: new Date("2026-12-08T09:00:00"),
+  endsAt: new Date("2026-12-08T11:00:00"),
+  status: "CONFIRMED",
+  holderName: "Ahmed",
+  holderPhotoUrl: null,
+  ...overrides,
+});
+
+describe("roomStatusAt", () => {
+  it("returns AVAILABLE when the room has no bookings", () => {
+    expect(roomStatusAt(room(), [], at, "user-1")).toMatchObject({
+      status: "AVAILABLE",
+      freeUntil: null,
+      currentBookings: [],
+    });
+  });
+
+  it("returns the next booking start as freeUntil", () => {
+    const nextBooking = booking({
+      startsAt: new Date("2026-12-08T14:30:00"),
+      endsAt: new Date("2026-12-08T15:00:00"),
+    });
+
+    expect(roomStatusAt(room(), [nextBooking], at, "user-1").freeUntil).toEqual(
+      nextBooking.startsAt,
+    );
+  });
+
+  it("returns BOOKED when another user holds the room", () => {
+    expect(roomStatusAt(room(), [booking()], at, "user-1").status).toBe(
+      "BOOKED",
+    );
+  });
+
+  it("returns YOURS when the current user holds the room", () => {
+    expect(
+      roomStatusAt(room(), [booking({ holderId: "user-1" })], at, "user-1")
+        .status,
+    ).toBe("YOURS");
+  });
+
+  it("uses holderId when an admin booked on behalf of the current user", () => {
+    const adminCreatedBooking = booking({
+      holderId: "user-1",
+    });
+
+    expect(
+      roomStatusAt(room(), [adminCreatedBooking], at, "user-1").status,
+    ).toBe("YOURS");
+  });
+
+  it("returns AVAILABLE when a booking ends exactly at the requested time", () => {
+    const endedBooking = booking({
+      endsAt: at,
+    });
+
+    expect(roomStatusAt(room(), [endedBooking], at, "user-1").status).toBe(
+      "AVAILABLE",
+    );
+  });
+
+  it("ignores cancelled bookings", () => {
+    const cancelledBooking = booking({
+      status: "CANCELLED",
+    });
+
+    expect(roomStatusAt(room(), [cancelledBooking], at, "user-1").status).toBe(
+      "AVAILABLE",
+    );
+  });
+
+  it("counts only active seats in a seat-level room", () => {
+    const silentRoom = room({
+      bookingType: "SEAT_LEVEL",
+      seats: [
+        { id: "s1", isActive: true },
+        { id: "s2", isActive: true },
+        { id: "s3", isActive: false },
+      ],
+    });
+
+    const result = roomStatusAt(silentRoom, [], at, "user-1");
+
+    expect(result.seats).toEqual({
+      available: 2,
+      total: 2,
+    });
+    expect(result.status).toBe("AVAILABLE");
+  });
+
+  it("returns YOURS when the current user holds a seat", () => {
+    const silentRoom = room({
+      bookingType: "SEAT_LEVEL",
+      seats: [
+        { id: "s1", isActive: true },
+        { id: "s2", isActive: true },
+      ],
+    });
+
+    const result = roomStatusAt(
+      silentRoom,
+      [booking({ seatId: "s1", holderId: "user-1" })],
+      at,
+      "user-1",
+    );
+
+    expect(result.status).toBe("YOURS");
+    expect(result.seats).toEqual({
+      available: 1,
+      total: 2,
+    });
+  });
+
+  it("returns BOOKED when all active seats are occupied", () => {
+    const silentRoom = room({
+      bookingType: "SEAT_LEVEL",
+      seats: [
+        { id: "s1", isActive: true },
+        { id: "s2", isActive: true },
+      ],
+    });
+
+    const result = roomStatusAt(
+      silentRoom,
+      [
+        booking({ id: "b1", seatId: "s1", holderId: "user-2" }),
+        booking({ id: "b2", seatId: "s2", holderId: "user-3" }),
+      ],
+      at,
+      "user-1",
+    );
+
+    expect(result.status).toBe("BOOKED");
+    expect(result.seats).toEqual({
+      available: 0,
+      total: 2,
+    });
+    expect(result.currentBookings).toHaveLength(2);
+  });
+});

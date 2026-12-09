@@ -18,6 +18,7 @@ const room = (overrides: Partial<Room> = {}): Room => ({
   isActive: true,
   ...overrides,
   equipment: overrides.equipment ?? [],
+  seats: overrides.seats ?? [],
 });
 
 describe("roomDisplayName", () => {

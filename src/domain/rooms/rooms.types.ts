@@ -27,6 +27,7 @@ export type Room = {
   floorNumber: number;
   isActive: boolean;
   equipment: EquipmentInfo[];
+  seats: Seat[];
 };
 
 export type Seat = {
@@ -46,6 +47,18 @@ export type RoomCardDto = {
   capacityLabel: string;
   bookingType: BookingType;
   equipment: EquipmentInfo[];
+  status: "AVAILABLE" | "BOOKED" | "YOURS";
+  freeUntil: Date | null;
+  currentBooking: {
+    holderName: string;
+    holderPhotoUrl: string | null;
+    startsAt: Date;
+    endsAt: Date;
+  }[];
+  seats: {
+    available: number;
+    total: number;
+  } | null;
 };
 
 export type SeatDto = {
