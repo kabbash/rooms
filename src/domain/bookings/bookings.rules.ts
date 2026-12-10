@@ -1,5 +1,5 @@
 import { toOfficeTime } from "../../lib/time";
-import type { BookingStatus } from "./bookings.types";
+import type { BookingStatus, SeatAvailabilityDto } from "./bookings.types";
 
 const OFFICE_START_MINUTES = 9 * 60;
 const OFFICE_END_MINUTES = 18 * 60;
@@ -45,6 +45,7 @@ type RoomStatusInput = {
   bookingType: "WHOLE_ROOM" | "SEAT_LEVEL" | "SINGLE_OCCUPANT";
   seats: {
     id: string;
+    number: number;
     isActive: boolean;
   }[];
 };
@@ -74,6 +75,7 @@ type RoomStatusResult = {
     available: number;
     total: number;
   } | null;
+  seatAvailability: SeatAvailabilityDto[] | null;
 };
 
 export function roomStatusAt(
@@ -107,12 +109,28 @@ export function roomStatusAt(
 
   if (room.bookingType === "SEAT_LEVEL") {
     const activeSeats = room.seats.filter((seat) => seat.isActive);
-    const occupiedSeatIds = new Set(
-      currentBookings.map((booking) => booking.seatId),
-    );
+    const seatAvailability: SeatAvailabilityDto[] = activeSeats.map((seat) => {
+      const booking = currentBookings.find(
+        (currentBooking) => currentBooking.seatId === seat.id,
+      );
 
-    const total = activeSeats.length;
-    const available = total - occupiedSeatIds.size;
+      if (!booking) {
+        return { id: seat.id, number: seat.number, state: "free" };
+      }
+
+      const holder = {
+        name: booking.holderName,
+        photoUrl: booking.holderPhotoUrl,
+      };
+
+      return booking.holderId === userId && userId !== null
+        ? { id: seat.id, number: seat.number, state: "yours", holder }
+        : { id: seat.id, number: seat.number, state: "taken", holder };
+    });
+    const total = seatAvailability.length;
+    const available = seatAvailability.filter(
+      (seat) => seat.state === "free",
+    ).length;
 
     return {
       status: isYours ? "YOURS" : available > 0 ? "AVAILABLE" : "BOOKED",
@@ -124,6 +142,7 @@ export function roomStatusAt(
         endsAt: booking.endsAt,
       })),
       seats: { available, total },
+      seatAvailability,
     };
   }
   const nextBooking = roomBookings
@@ -142,5 +161,6 @@ export function roomStatusAt(
       endsAt: booking.endsAt,
     })),
     seats: null,
+    seatAvailability: null,
   };
 }

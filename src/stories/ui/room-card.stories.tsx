@@ -26,6 +26,7 @@ const cairoRoom = {
   freeUntil: null,
   currentBooking: [],
   seats: null,
+  seatAvailability: [],
 };
 
 export const Available: Story = {
@@ -80,6 +81,7 @@ export const SilentBox: Story = {
       freeUntil: null,
       currentBooking: [],
       seats: null,
+      seatAvailability: [],
     },
     state: "available",
     floor: 2,
