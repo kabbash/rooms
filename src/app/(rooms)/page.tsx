@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { FloorSection } from "@/components/rooms/floor-section";
+import { AutoRefresh } from "@/components/rooms/auto-refresh";
 import { getRoomsByFloor } from "@/domain/rooms/use-cases/get-rooms-by-floor";
+import { env } from "@/lib/env";
 
 /**
  * D1 — Rooms (URL "/"). An ENTRY POINT.
@@ -14,6 +16,7 @@ import { getRoomsByFloor } from "@/domain/rooms/use-cases/get-rooms-by-floor";
 export default function RoomsPage() {
   return (
     <>
+      <AutoRefresh intervalMs={60_000} />
       <h1 className="text-h1">Rooms</h1>
       <p className="mt-1 text-body-sm text-fg-secondary">Maadi office · book a room or a seat</p>
 
@@ -35,7 +38,11 @@ async function RoomList() {
   return (
     <div className="mt-8 space-y-10">
       {floors.map((floor) => (
-        <FloorSection key={floor.floorNumber} floor={floor} />
+        <FloorSection
+          key={floor.floorNumber}
+          floor={floor}
+          timezone={env.OFFICE_TIMEZONE}
+        />
       ))}
     </div>
   );

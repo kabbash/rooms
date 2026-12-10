@@ -93,9 +93,9 @@ describe("roomStatusAt", () => {
     const silentRoom = room({
       bookingType: "SEAT_LEVEL",
       seats: [
-        { id: "s1", isActive: true },
-        { id: "s2", isActive: true },
-        { id: "s3", isActive: false },
+        { id: "s1", number: 1, isActive: true },
+        { id: "s2", number: 2, isActive: true },
+        { id: "s3", number: 3, isActive: false },
       ],
     });
 
@@ -105,6 +105,14 @@ describe("roomStatusAt", () => {
       available: 2,
       total: 2,
     });
+    expect(result.seatAvailability).toEqual([
+      { id: "s1", number: 1, state: "free" },
+      { id: "s2", number: 2, state: "free" },
+    ]);
+    expect(result.seats?.available).toBe(
+      result.seatAvailability?.filter((seat) => seat.state === "free").length,
+    );
+    expect(result.seats?.total).toBe(result.seatAvailability?.length);
     expect(result.status).toBe("AVAILABLE");
   });
 
@@ -112,8 +120,8 @@ describe("roomStatusAt", () => {
     const silentRoom = room({
       bookingType: "SEAT_LEVEL",
       seats: [
-        { id: "s1", isActive: true },
-        { id: "s2", isActive: true },
+        { id: "s1", number: 1, isActive: true },
+        { id: "s2", number: 2, isActive: true },
       ],
     });
 
@@ -129,14 +137,54 @@ describe("roomStatusAt", () => {
       available: 1,
       total: 2,
     });
+    expect(result.seatAvailability).toEqual([
+      { id: "s1", number: 1, state: "yours", holder: { name: "Ahmed", photoUrl: null } },
+      { id: "s2", number: 2, state: "free" },
+    ]);
+  });
+
+  it("maps other users' active seat bookings to taken and excludes inactive seats", () => {
+    const silentRoom = room({
+      bookingType: "SEAT_LEVEL",
+      seats: [
+        { id: "s1", number: 1, isActive: true },
+        { id: "s2", number: 2, isActive: true },
+        { id: "s3", number: 3, isActive: false },
+      ],
+    });
+
+    const result = roomStatusAt(
+      silentRoom,
+      [
+        booking({ seatId: "s2", holderName: "Rawda", holderPhotoUrl: "/rawda.png" }),
+        booking({ id: "inactive-booking", seatId: "s3", holderName: "Ignored" }),
+      ],
+      at,
+      "user-1",
+    );
+
+    expect(result.seatAvailability).toEqual([
+      { id: "s1", number: 1, state: "free" },
+      {
+        id: "s2",
+        number: 2,
+        state: "taken",
+        holder: { name: "Rawda", photoUrl: "/rawda.png" },
+      },
+    ]);
+    expect(result.seats).toEqual({ available: 1, total: 2 });
+    expect(result.seats?.available).toBe(
+      result.seatAvailability?.filter((seat) => seat.state === "free").length,
+    );
+    expect(result.seats?.total).toBe(result.seatAvailability?.length);
   });
 
   it("returns BOOKED when all active seats are occupied", () => {
     const silentRoom = room({
       bookingType: "SEAT_LEVEL",
       seats: [
-        { id: "s1", isActive: true },
-        { id: "s2", isActive: true },
+        { id: "s1", number: 1, isActive: true },
+        { id: "s2", number: 2, isActive: true },
       ],
     });
 

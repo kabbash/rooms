@@ -47,6 +47,7 @@ function toRoomCardDto(
       room.bookingType === "SEAT_LEVEL" ? null : availability.freeUntil,
     currentBooking: availability.currentBookings,
     seats: availability.seats,
+    seatAvailability: availability.seatAvailability ?? [],
   };
 }
 
