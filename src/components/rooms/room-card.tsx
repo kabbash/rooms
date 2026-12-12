@@ -16,8 +16,9 @@ type RoomCardProps = {
     avatarName?: string;
     start: string;
     end: string;
-    duration: string;
+    duration?: string;
   };
+  statusMessage?: string;
   nextFreeAt?: string;
   onBook?: () => void;
   onCancel?: () => void;
@@ -30,6 +31,7 @@ export function RoomCard({
   floor,
   freeUntil,
   booking,
+  statusMessage,
   nextFreeAt,
   onBook,
   onCancel,
@@ -92,11 +94,9 @@ export function RoomCard({
         <div className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-fg-brand">
             <Icon name="clock" size={16} />
-            {freeUntil && (
-              <span className="text-body-sm font-medium">
-                Free until {freeUntil}
-              </span>
-            )}
+            <span className="text-body-sm font-medium">
+              {freeUntil ? `Free until ${freeUntil}` : "Free all day"}
+            </span>
           </div>
 
           <div className="shrink-0">
@@ -122,8 +122,14 @@ export function RoomCard({
                 {booking.holder}
               </p>
               <p className="font-sans text-label-sm text-fg-secondary">
-                {booking.start} – {booking.end} · {booking.duration}
+                {booking.start} – {booking.end}
+                {booking.duration && ` · ${booking.duration}`}
               </p>
+              {statusMessage && (
+                <p className="font-sans text-label-sm font-medium text-fg-secondary">
+                  {statusMessage}
+                </p>
+              )}
             </div>
           </div>
 

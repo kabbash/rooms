@@ -11,6 +11,11 @@ const room = {
   capacityLabel: "10 seats",
   bookingType: "SEAT_LEVEL" as const,
   equipment: [],
+  status: "AVAILABLE" as const,
+  freeUntil: null,
+  currentBooking: [],
+  seats: { available: 6, total: 10 },
+  seatAvailability: [],
 };
 
 const fewSeats: SeatAvailabilityDto[] = [

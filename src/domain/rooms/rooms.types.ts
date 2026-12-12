@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SeatAvailabilityDto } from "@/domain/bookings/bookings.types";
 
 /**
  * TYPES — the vocabulary of the rooms domain.
@@ -59,6 +60,7 @@ export type RoomCardDto = {
     available: number;
     total: number;
   } | null;
+  seatAvailability: SeatAvailabilityDto[];
 };
 
 export type SeatDto = {
