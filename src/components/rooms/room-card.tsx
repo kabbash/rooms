@@ -1,9 +1,19 @@
+import { Button } from "@/components/ui/button";
+import { EquipmentTag } from "@/components/ui/equipment-tag";
 import { Icon } from "@/components/ui/icon";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { EquipmentTag } from "@/components/ui/equipment-tag";
-import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import type { RoomCardDto } from "@/domain/rooms/rooms.types";
+import { HolderDetails } from "./holder-details";
+
+type BookingCardInfo = {
+  holder: string;
+  avatarName: string;
+  photoUrl?: string;
+  date: string;
+  timeRange: string;
+  duration: string;
+  until: string;
+};
 
 type RoomCardProps = {
   room: RoomCardDto;
@@ -11,14 +21,7 @@ type RoomCardProps = {
   icon?: "door" | "seat";
   floor: number;
   freeUntil?: string;
-  booking?: {
-    holder: string;
-    avatarName?: string;
-    start: string;
-    end: string;
-    duration?: string;
-  };
-  statusMessage?: string;
+  booking?: BookingCardInfo;
   nextFreeAt?: string;
   onBook?: () => void;
   onCancel?: () => void;
@@ -31,7 +34,6 @@ export function RoomCard({
   floor,
   freeUntil,
   booking,
-  statusMessage,
   nextFreeAt,
   onBook,
   onCancel,
@@ -40,7 +42,6 @@ export function RoomCard({
 
   return (
     <article className="flex w-full max-w-[340px] flex-col items-start gap-[var(--spacing-md)] rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-[var(--spacing-lg)] shadow-[0_1px_3px_0_rgba(18,23,38,0.06)]">
-      {/* Header */}
       <div className="flex items-center justify-between gap-3 self-stretch">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-brand-subtle text-fg-brand">
@@ -74,7 +75,6 @@ export function RoomCard({
         </div>
       </div>
 
-      {/* Equipment */}
       {room.equipment.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {room.equipment.map((item) => (
@@ -89,7 +89,6 @@ export function RoomCard({
 
       <div className="w-full border-t border-line" />
 
-      {/* Available: free until + Book */}
       {state === "available" && (
         <div className="flex w-full items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-fg-brand">
@@ -113,31 +112,36 @@ export function RoomCard({
       )}
 
       {(state === "booked" || state === "yours") && booking && (
-        <div className="flex w-full items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Avatar name={booking.avatarName ?? booking.holder} size={32} />
+        <div className="flex w-full items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2">
+            <HolderDetails
+              holderName={booking.avatarName}
+              photoUrl={booking.photoUrl}
+              roomName={room.displayName}
+              date={booking.date}
+              timeRange={booking.timeRange}
+              duration={booking.duration}
+              bookedByYou={state === "yours"}
+              until={booking.until}
+            />
 
             <div className="min-w-0">
-              <p className="break-words text-body-sm font-medium">
+              <p className="break-words font-sans text-label-md font-medium text-fg">
+                {" "}
                 {booking.holder}
               </p>
-              <p className="font-sans text-label-sm text-fg-secondary">
-                {booking.start} – {booking.end}
-                {booking.duration && ` · ${booking.duration}`}
+              <p className="font-sans text-label-sm font-medium text-fg-secondary">
+                {" "}
+                {booking.timeRange} · {booking.duration}
               </p>
-              {statusMessage && (
-                <p className="font-sans text-label-sm font-medium text-fg-secondary">
-                  {statusMessage}
+              {state === "booked" && nextFreeAt && (
+                <p className="font-sans text-label-sm font-medium text-fg-tertiary">
+                  {" "}
+                  Free at {nextFreeAt}
                 </p>
               )}
             </div>
           </div>
-
-          {state === "booked" && nextFreeAt && (
-            <p className="shrink-0 text-right text-label-sm font-medium text-fg-tertiary">
-              Free at {nextFreeAt}
-            </p>
-          )}
 
           {state === "yours" && (
             <div className="shrink-0">

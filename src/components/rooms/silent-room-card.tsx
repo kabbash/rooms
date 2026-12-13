@@ -5,14 +5,10 @@ import {
   SeatBookingModal,
   type SeatBookingValues,
 } from "@/components/bookings/seat-booking-modal";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { StatusBadge } from "@/components/ui/status-badge";
-import type {
-  SeatAvailabilityDto,
-  SeatHolderDto,
-} from "@/domain/bookings/bookings.types";
+import type { SeatAvailabilityDto } from "@/domain/bookings/bookings.types";
 import type { RoomCardDto } from "@/domain/rooms/rooms.types";
 import { cn } from "@/lib/cn";
 
@@ -23,30 +19,6 @@ export type SilentRoomCardProps = {
   onPickSeat?: () => void;
   onConfirm?: (values: SeatBookingValues) => void;
 };
-
-const MAX_VISIBLE_OCCUPANTS = 3;
-
-function getRoomOccupants(seats: SeatAvailabilityDto[]): SeatHolderDto[] {
-  const seen = new Set<string>();
-
-  return seats
-    .slice()
-    .sort((a, b) => a.number - b.number)
-    .flatMap((seat) => {
-      const holder =
-        seat.state === "taken"
-          ? seat.holder
-          : seat.state === "yours"
-            ? seat.holder
-            : undefined;
-      if (!holder) return [];
-
-      const key = holder.name.trim().toLocaleLowerCase();
-      if (seen.has(key)) return [];
-      seen.add(key);
-      return [holder];
-    });
-}
 
 export function SilentRoomCard({
   room,
@@ -67,9 +39,6 @@ export function SilentRoomCard({
         : freeCount === orderedSeats.length
           ? "available"
           : "fewSeats";
-  const occupants = getRoomOccupants(orderedSeats);
-  const visibleOccupants = occupants.slice(0, MAX_VISIBLE_OCCUPANTS);
-  const overflowCount = Math.max(occupants.length - MAX_VISIBLE_OCCUPANTS, 0);
   const occupiedCount = orderedSeats.length - freeCount;
 
   function handlePickSeat() {
@@ -133,28 +102,6 @@ export function SilentRoomCard({
             ))}
           </div>
         </section>
-
-        {visibleOccupants.length > 0 && (
-          <div
-            aria-label={`${occupants.length} people here`}
-            className="flex items-start gap-1"
-          >
-            {visibleOccupants.map((person) => (
-              <Avatar
-                key={`${person.name}-${person.photoUrl ?? ""}`}
-                name={person.name}
-                src={person.photoUrl ?? undefined}
-                size={32}
-                className="border-2 border-surface bg-brand-subtle"
-              />
-            ))}
-            {overflowCount > 0 && (
-              <span className="ml-1 self-center whitespace-nowrap font-sans text-label-sm font-medium text-fg-secondary">
-                +{overflowCount} here
-              </span>
-            )}
-          </div>
-        )}
 
         <div aria-hidden="true" className="h-px self-stretch bg-muted" />
 

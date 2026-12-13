@@ -105,17 +105,20 @@ export const FewSeats: Story = {
     const availability = canvas.getByRole("img", {
       name: "Seat availability: 4 free, 6 occupied",
     });
-    const divider = card.children[3] as HTMLElement;
+    const divider = card.children[2] as HTMLElement;
     const action = canvas.getByRole("button", {
       name: "Pick a seat in Silent Room",
     });
-    const footer = card.children[4] as HTMLElement;
+    const footer = card.children[3] as HTMLElement;
     const bookBySeat = canvas.getByText("Book by seat");
     await expect(canvas.getByText("4 of 10 seats free")).toBeInTheDocument();
     await expect(
       canvas.getByText("Maadi Office-2 · 10 seats"),
     ).toBeInTheDocument();
-    await expect(canvas.getByText("+3 here")).toBeInTheDocument();
+    await expect(canvas.queryByText(/\+\d+ here/)).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("img", { name: "Rawda Mohamed" }),
+    ).not.toBeInTheDocument();
     await expect(availability.children).toHaveLength(10);
 
     const cardStyles = window.getComputedStyle(card);
@@ -169,6 +172,11 @@ export const FewSeats: Story = {
     await expect(
       within(document.body).getByRole("dialog", { name: "Silent Room" }),
     ).toBeInTheDocument();
+    await expect(
+      within(document.body).getByRole("radio", {
+        name: "Seat 2, taken by Rawda Mohamed",
+      }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -198,9 +206,23 @@ export const ProfilePhotos: Story = {
   args: { seats: photoSeats },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const photos = canvas.getAllByRole("img", { name: /Rawda|Saria|Amir/ });
-    await expect(photos.length).toBeGreaterThan(0);
-    await expect(canvas.getByText("+3 here")).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("img", { name: /Rawda|Saria|Amir/ }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Pick a seat in Silent Room" }),
+    );
+    const dialog = within(document.body).getByRole("dialog", {
+      name: "Silent Room",
+    });
+    await expect(
+      within(dialog).getByRole("radio", {
+        name: "Seat 2, taken by Rawda Mohamed",
+      }),
+    ).toBeInTheDocument();
+    await expect(
+      within(dialog).getByRole("img", { name: "Rawda Mohamed" }),
+    ).toBeInTheDocument();
   },
 };
 
