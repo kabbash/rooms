@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roomStatusAt } from "./bookings.rules";
+import { roomStatusAt, isWithinOfficeHours } from "./bookings.rules";
 
 type RoomInput = Parameters<typeof roomStatusAt>[0];
 type BookingInput = Parameters<typeof roomStatusAt>[1][number];
@@ -138,7 +138,12 @@ describe("roomStatusAt", () => {
       total: 2,
     });
     expect(result.seatAvailability).toEqual([
-      { id: "s1", number: 1, state: "yours", holder: { name: "Ahmed", photoUrl: null } },
+      {
+        id: "s1",
+        number: 1,
+        state: "yours",
+        holder: { name: "Ahmed", photoUrl: null },
+      },
       { id: "s2", number: 2, state: "free" },
     ]);
   });
@@ -156,8 +161,16 @@ describe("roomStatusAt", () => {
     const result = roomStatusAt(
       silentRoom,
       [
-        booking({ seatId: "s2", holderName: "Rawda", holderPhotoUrl: "/rawda.png" }),
-        booking({ id: "inactive-booking", seatId: "s3", holderName: "Ignored" }),
+        booking({
+          seatId: "s2",
+          holderName: "Rawda",
+          holderPhotoUrl: "/rawda.png",
+        }),
+        booking({
+          id: "inactive-booking",
+          seatId: "s3",
+          holderName: "Ignored",
+        }),
       ],
       at,
       "user-1",
@@ -204,5 +217,54 @@ describe("roomStatusAt", () => {
       total: 2,
     });
     expect(result.currentBookings).toHaveLength(2);
+  });
+});
+describe("isWithinOfficeHours", () => {
+  const tz = "Africa/Cairo";
+
+  it("accepts 08:00", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T06:00:00.000Z"), tz)).toBe(
+      true,
+    );
+  });
+
+  it("accepts 08:15", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T06:15:00.000Z"), tz)).toBe(
+      true,
+    );
+  });
+
+  it("accepts 20:00", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T18:00:00.000Z"), tz)).toBe(
+      true,
+    );
+  });
+
+  it("rejects times before office hours", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T05:45:00.000Z"), tz)).toBe(
+      false,
+    );
+  });
+
+  it("rejects times after office hours", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T18:15:00.000Z"), tz)).toBe(
+      false,
+    );
+  });
+
+  it("rejects times outside the 15-minute grid", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T06:10:00.000Z"), tz)).toBe(
+      false,
+    );
+  });
+
+  it("rejects seconds", () => {
+    expect(isWithinOfficeHours(new Date("2026-12-14T06:00:30.000Z"), tz)).toBe(
+      false,
+    );
+  });
+
+  it("rejects invalid dates", () => {
+    expect(isWithinOfficeHours(new Date("invalid"), tz)).toBe(false);
   });
 });
