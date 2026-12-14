@@ -235,3 +235,21 @@ export const Mobile390: Story = {
     await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
   },
 };
+
+export const RoomEquipmentExcluded: Story = {
+  args: {
+    room: {
+      ...room,
+      equipment: [
+        { name: "Monitor", iconKey: "monitor" },
+        { name: "HDMI", iconKey: "plug" },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText("Monitor")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("HDMI")).not.toBeInTheDocument();
+    await expect(canvas.getByText("4 of 10 seats free")).toBeInTheDocument();
+  },
+};

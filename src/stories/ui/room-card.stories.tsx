@@ -58,6 +58,23 @@ export const Available: Story = {
     await expect(args.onBook).toHaveBeenCalledOnce();
     await expect(within(document.body).queryByRole("dialog")).not.toBeInTheDocument();
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Monitor")).toBeInTheDocument();
+    await expect(canvas.getByText("HDMI")).toBeInTheDocument();
+    await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
+    const card = canvas.getByRole("article");
+    const tags = ["Monitor", "HDMI", "Whiteboard"].map((label) =>
+      canvas.getByText(label),
+    );
+    await expect(
+      tags[0]!.compareDocumentPosition(tags[1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await expect(
+      tags[1]!.compareDocumentPosition(tags[2]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  },
 };
 
 export const Booked: Story = {
@@ -139,6 +156,12 @@ export const BookedWithPhoto: Story = {
       canvas.getByRole("button", { name: "Booked by Saria AlAbbar until 14:00" }),
     ).toBeInTheDocument();
     await expect(canvas.getByRole("img", { name: "Saria AlAbbar" })).toBeInTheDocument();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Monitor")).toBeInTheDocument();
+    await expect(canvas.getByText("HDMI")).toBeInTheDocument();
+    await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
   },
 };
 
@@ -290,6 +313,103 @@ export const RefreshPersistence: Story = {
       expect(within(dialog).getByText("13:00 – 14:30")).toBeInTheDocument();
     });
     await userEvent.keyboard("{Escape}");
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Monitor")).toBeInTheDocument();
+    await expect(canvas.getByText("HDMI")).toBeInTheDocument();
+    await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
+  },
+};
+
+const responsiveEquipment = [
+  { name: "Monitor", iconKey: "monitor" },
+  { name: "HDMI", iconKey: "plug" },
+  { name: "Mouse and Keyboard", iconKey: "keyboard" },
+  { name: "Whiteboard", iconKey: "presentation" },
+];
+
+export const EquipmentTagsMobile: Story = {
+  args: {
+    room: { ...cairoRoom, equipment: responsiveEquipment },
+    state: "available",
+    floor: 2,
+  },
+  parameters: { viewport: { defaultViewport: "mobile" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("article");
+    const firstTag = canvas.getByText("Monitor");
+    const tagRow = firstTag.parentElement;
+    if (!tagRow) throw new Error("Equipment tags must be grouped in a row.");
+
+    await expect(window.innerWidth).toBe(390);
+    await expect(window.getComputedStyle(tagRow).flexWrap).toBe("wrap");
+    await expect(tagRow.scrollWidth).toBeLessThanOrEqual(tagRow.clientWidth);
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    for (const item of responsiveEquipment) {
+      await expect(canvas.getByText(item.name)).toBeInTheDocument();
+    }
+  },
+};
+
+export const EquipmentTagsDesktop: Story = {
+  args: {
+    room: { ...cairoRoom, equipment: responsiveEquipment },
+    state: "available",
+    floor: 2,
+  },
+  parameters: { viewport: { defaultViewport: "desktop" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("article");
+    const firstTag = canvas.getByText("Monitor");
+    const tagRow = firstTag.parentElement;
+    if (!tagRow) throw new Error("Equipment tags must be grouped in a row.");
+
+    await expect(window.innerWidth).toBe(1440);
+    await expect(window.getComputedStyle(tagRow).flexWrap).toBe("wrap");
+    await expect(tagRow.scrollWidth).toBeLessThanOrEqual(tagRow.clientWidth);
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    for (const item of responsiveEquipment) {
+      await expect(canvas.getByText(item.name)).toBeInTheDocument();
+    }
+  },
+};
+
+export const EmptyEquipment: Story = {
+  args: {
+    room: { ...cairoRoom, equipment: [] },
+    state: "available",
+    floor: 2,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText("Monitor")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("HDMI")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("Whiteboard")).not.toBeInTheDocument();
+    await expect(canvas.getByText("Free all day")).toBeInTheDocument();
+  },
+};
+
+export const UnknownEquipmentIcon: Story = {
+  args: {
+    room: {
+      ...cairoRoom,
+      equipment: [{ name: "Unknown icon fallback", iconKey: "not-a-real-icon" }],
+    },
+    state: "available",
+    floor: 2,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const label = canvas.getByText("Unknown icon fallback");
+    const icon = label.querySelector("svg");
+    if (!icon) throw new Error("Unknown equipment must render its fallback icon.");
+    await expect(label).toBeInTheDocument();
+    await expect(icon?.tagName.toLowerCase()).toBe("svg");
+    await expect(icon).toHaveAttribute("aria-hidden", "true");
+    await expect(icon).toHaveClass("lucide-layout-grid");
   },
 };
 
