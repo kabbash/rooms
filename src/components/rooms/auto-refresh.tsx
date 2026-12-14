@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 type VisibilityDocument = Pick<
@@ -50,12 +49,15 @@ export function startAutoRefresh(
   };
 }
 
-export function AutoRefresh({ intervalMs }: { intervalMs: number }) {
-  const router = useRouter();
+type AutoRefreshProps = {
+  intervalMs: number;
+  onRefresh: () => void;
+};
 
+export function AutoRefresh({ intervalMs, onRefresh }: AutoRefreshProps) {
   useEffect(
-    () => startAutoRefresh(document, intervalMs, () => router.refresh()),
-    [intervalMs, router],
+    () => startAutoRefresh(document, intervalMs, onRefresh),
+    [intervalMs, onRefresh],
   );
 
   return null;
