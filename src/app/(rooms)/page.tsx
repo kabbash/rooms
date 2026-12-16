@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { z } from "zod";
-import { FloorSection } from "@/components/rooms/floor-section";
-import { AutoRefresh } from "@/components/rooms/auto-refresh";
+import { RoomsLiveContent } from "@/components/rooms/rooms-live-content";
+import { RoomGridSkeleton } from "@/components/rooms/room-grid-skeleton";
 import { getRoomsByFloor } from "@/domain/rooms/use-cases/get-rooms-by-floor";
 import { isWithinOfficeHours } from "@/domain/bookings/bookings.rules";
 import { fromOfficeLocal } from "@/lib/time";
@@ -18,17 +18,12 @@ type RoomsPageProps = {
 export default function RoomsPage({ searchParams }: RoomsPageProps) {
   return (
     <>
-      <AutoRefresh intervalMs={60_000} />
       <h1 className="text-h1">Rooms</h1>
       <p className="mt-1 text-body-sm text-fg-secondary">
         Maadi office · book a room or a seat
       </p>
 
-      <Suspense
-        fallback={
-          <p className="mt-8 text-body-sm text-fg-tertiary">Loading rooms…</p>
-        }
-      >
+      <Suspense fallback={<RoomGridSkeleton />}>
         <RoomList searchParams={searchParams} />
       </Suspense>
     </>
@@ -72,22 +67,7 @@ async function RoomList({ searchParams }: RoomsPageProps) {
         initialAt={at.getTime() === now.getTime() ? null : at.toISOString()}
         timezone={env.OFFICE_TIMEZONE}
       />
-
-      {floors.length === 0 ? (
-        <p className="mt-8 text-body-sm text-fg-tertiary">
-          No rooms yet. Run `npm run db:seed`.
-        </p>
-      ) : (
-        <div className="mt-8 space-y-10">
-          {floors.map((floor) => (
-            <FloorSection
-              key={floor.floorNumber}
-              floor={floor}
-              timezone={env.OFFICE_TIMEZONE}
-            />
-          ))}
-        </div>
-      )}
+    <RoomsLiveContent initialFloors={floors} timezone={env.OFFICE_TIMEZONE} />
     </>
   );
 }

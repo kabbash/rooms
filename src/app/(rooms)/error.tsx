@@ -2,13 +2,19 @@
 
 import { Button } from "@/components/ui/button";
 
-/** Error boundary for the (rooms) group. Must be a Client Component. */
-export default function RoomsError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+type RoomsErrorProps = {
+  error: Error & { digest?: string };
+  reset: () => void;
+};
+
+export default function RoomsError({ reset }: RoomsErrorProps) {
   return (
-    <div className="rounded-md border border-line-danger bg-danger-subtle p-6">
-      <h2 className="text-h3 text-fg-danger">Something went wrong</h2>
-      <p className="mt-1 text-body-sm text-fg-secondary">Please try again.</p>
-      <Button variant="secondary" size="sm" className="mt-4" onClick={reset}>
+    <div className="flex flex-col items-start gap-3 py-8">
+      <h2 className="text-h2"> We couldn&apos;t load the rooms</h2>
+      <p className="text-body-sm text-fg-secondary">
+        Check your connection and try again.
+      </p>
+      <Button size="sm" variant="primary" onClick={reset}>
         Try again
       </Button>
     </div>
