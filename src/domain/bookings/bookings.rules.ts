@@ -1,6 +1,57 @@
 import { toOfficeTime } from "../../lib/time";
 import type { BookingStatus, SeatAvailabilityDto } from "./bookings.types";
 
+export const OFFICE_HOURS = {
+  start: "08:00",
+  end: "20:00",
+  stepMinutes: 15,
+} as const;
+
+export function isWithinOfficeHours(at: Date, tz: string): boolean {
+  if (Number.isNaN(at.getTime())) {
+    return false;
+  }
+
+  const officeTime = toOfficeTime(at, tz);
+  const minutes = officeTime.getHours() * 60 + officeTime.getMinutes();
+
+  const start =
+    Number(OFFICE_HOURS.start.slice(0, 2)) * 60 +
+    Number(OFFICE_HOURS.start.slice(3));
+
+  const end =
+    Number(OFFICE_HOURS.end.slice(0, 2)) * 60 +
+    Number(OFFICE_HOURS.end.slice(3));
+
+  return (
+    minutes >= start &&
+    minutes <= end &&
+    minutes % OFFICE_HOURS.stepMinutes === 0 &&
+    officeTime.getSeconds() === 0 &&
+    officeTime.getMilliseconds() === 0
+  );
+}
+
+export function getOfficeTimeSlots(): string[] {
+  const toMinutes = (hhmm: string) =>
+    Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+  const slots: string[] = [];
+  const end = toMinutes(OFFICE_HOURS.end);
+
+  for (
+    let m = toMinutes(OFFICE_HOURS.start);
+    m <= end;
+    m += OFFICE_HOURS.stepMinutes
+  ) {
+    slots.push(
+      `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`,
+    );
+  }
+
+  return slots;
+}
+
 const OFFICE_START_MINUTES = 9 * 60;
 const OFFICE_END_MINUTES = 18 * 60;
 const TIME_GRID_MINUTES = 30;
