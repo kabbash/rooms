@@ -276,6 +276,18 @@ describe("canBook", () => {
     });
   });
 
+  it("allows a whole-room booking when seatId is null", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        seatId: null,
+      },
+    });
+
+    expect(result).toEqual({ ok: true });
+  });
+
   it("allows an admin to book on behalf of another user", () => {
     const result = canBook({
       ...validCanBookInput,

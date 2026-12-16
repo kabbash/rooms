@@ -67,7 +67,7 @@ export type BookingRowDto = {
 export const BookRoomInput = z
   .object({
     roomId: z.string().min(1),
-    seatId: z.string().min(1).optional(),
+    seatId: z.string().min(1).nullish(),
     holderId: z.string().min(1),
     startsAt: z.date(),
     endsAt: z.date(),

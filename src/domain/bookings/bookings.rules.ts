@@ -209,7 +209,7 @@ export function canBook({
         reason: "Pick a seat in the Silent Room.",
       };
     }
-  } else if (request.seatId !== undefined) {
+  } else if (request.seatId != null) {
     return {
       ok: false,
       reason: "Pick a seat in the Silent Room.",
