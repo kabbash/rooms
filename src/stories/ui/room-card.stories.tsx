@@ -57,9 +57,6 @@ export const Available: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Book Cairo" }));
     await expect(args.onBook).toHaveBeenCalledOnce();
     await expect(within(document.body).queryByRole("dialog")).not.toBeInTheDocument();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await expect(canvas.getByText("Monitor")).toBeInTheDocument();
     await expect(canvas.getByText("HDMI")).toBeInTheDocument();
     await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
@@ -156,9 +153,6 @@ export const BookedWithPhoto: Story = {
       canvas.getByRole("button", { name: "Booked by Saria AlAbbar until 14:00" }),
     ).toBeInTheDocument();
     await expect(canvas.getByRole("img", { name: "Saria AlAbbar" })).toBeInTheDocument();
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await expect(canvas.getByText("Monitor")).toBeInTheDocument();
     await expect(canvas.getByText("HDMI")).toBeInTheDocument();
     await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
@@ -313,9 +307,6 @@ export const RefreshPersistence: Story = {
       expect(within(dialog).getByText("13:00 – 14:30")).toBeInTheDocument();
     });
     await userEvent.keyboard("{Escape}");
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await expect(canvas.getByText("Monitor")).toBeInTheDocument();
     await expect(canvas.getByText("HDMI")).toBeInTheDocument();
     await expect(canvas.getByText("Whiteboard")).toBeInTheDocument();
