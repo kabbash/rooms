@@ -76,7 +76,7 @@ export function RoomCard({
       </div>
 
       {room.equipment.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="w-full min-w-0 flex flex-wrap gap-2">
           {room.equipment.map((item) => (
             <EquipmentTag
               key={item.name}
