@@ -329,7 +329,7 @@ describe("canBook", () => {
 
     expect(result).toEqual({
       ok: false,
-      reason: "This room is already booked from 14:30–15:30.",
+      reason: "This room is already booked from 14:30 – 15:30.",
     });
   });
   it("allows a booking that overlaps an existing cancelled booking", () => {
@@ -377,7 +377,7 @@ describe("canBook", () => {
 
     expect(result).toEqual({
       ok: false,
-      reason: "This room is already booked from 14:30–15:30.",
+      reason: "This room is already booked from 14:30 – 15:30.",
     });
   });
   it("rejects a seat booking when the whole room is already booked", () => {
@@ -411,7 +411,7 @@ describe("canBook", () => {
 
     expect(result).toEqual({
       ok: false,
-      reason: "This room is already booked from 14:30–15:30.",
+      reason: "This room is already booked from 14:30 – 15:30.",
     });
   });
 });
