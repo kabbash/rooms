@@ -1,5 +1,10 @@
 import type { FloorDto, RoomCardDto } from "@/domain/rooms/rooms.types";
-import { formatOfficeTime } from "@/lib/time";
+import {
+  formatDuration,
+  formatOfficeDate,
+  formatOfficeRange,
+  formatOfficeTime,
+} from "@/lib/time";
 import { RoomCard } from "./room-card";
 import { SilentRoomCard } from "./silent-room-card";
 
@@ -37,15 +42,26 @@ export function FloorSection({ floor, timezone }: FloorSectionProps) {
             : undefined;
           const booking = currentBooking
             ? {
-                holder: currentBooking.holderName,
+                holder:
+                  room.status === "YOURS" ? "You" : currentBooking.holderName,
                 avatarName: currentBooking.holderName,
-                start: formatOfficeTime(currentBooking.startsAt, timezone),
-                end: formatOfficeTime(currentBooking.endsAt, timezone),
+                photoUrl: currentBooking.holderPhotoUrl ?? undefined,
+                date: formatOfficeDate(currentBooking.startsAt, timezone),
+                timeRange: formatOfficeRange(
+                  currentBooking.startsAt,
+                  currentBooking.endsAt,
+                  timezone,
+                ),
+                duration: formatDuration(
+                  currentBooking.startsAt,
+                  currentBooking.endsAt,
+                ),
+                until: formatOfficeTime(currentBooking.endsAt, timezone),
               }
             : undefined;
-          const statusMessage =
-            room.status !== "AVAILABLE" && currentBooking
-              ? `${room.status === "YOURS" ? "Yours" : "Booked"} until ${formatOfficeTime(currentBooking.endsAt, timezone)}`
+          const nextFreeAt =
+            room.status === "BOOKED" && currentBooking
+              ? formatOfficeTime(currentBooking.endsAt, timezone)
               : undefined;
 
           return (
@@ -56,7 +72,7 @@ export function FloorSection({ floor, timezone }: FloorSectionProps) {
               state={state}
               freeUntil={freeUntil}
               booking={booking}
-              statusMessage={statusMessage}
+              nextFreeAt={nextFreeAt}
             />
           );
         })}

@@ -160,8 +160,9 @@ export const LiveAvailabilityStatuses: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Free until 14:30")).toBeInTheDocument();
     await expect(canvas.getAllByText("Free all day")).toHaveLength(1);
-    await expect(canvas.getByText("Booked until 15:30")).toBeInTheDocument();
-    await expect(canvas.getByText("Yours until 15:30")).toBeInTheDocument();
+    await expect(canvas.getByText("Free at 15:30")).toBeInTheDocument();
+    await expect(canvas.getByText("You")).toBeInTheDocument();
+    await expect(canvas.queryByText(/Yours until/)).not.toBeInTheDocument();
     await expect(canvas.getAllByText("Booked")).toHaveLength(2);
     await expect(canvas.getByText("Your booking")).toBeInTheDocument();
     await expect(
@@ -176,6 +177,6 @@ export const LiveAvailabilityStatuses: Story = {
     const bookedRoomWithoutDetails = canvas
       .getByText("Booked without details")
       .closest("article");
-    await expect(bookedRoomWithoutDetails).not.toHaveTextContent("Booked until");
+    await expect(bookedRoomWithoutDetails).not.toHaveTextContent("Free at");
   },
 };

@@ -152,5 +152,23 @@ export function formatOfficeDate(date: Date, tz: string): string {
 }
 
 export function formatOfficeRange(start: Date, end: Date, tz: string): string {
-  return `${formatOfficeTime(start, tz)}–${formatOfficeTime(end, tz)}`;
+  return `${formatOfficeTime(start, tz)} – ${formatOfficeTime(end, tz)}`;
+}
+
+/** Formats an elapsed duration as compact hours and minutes. */
+export function formatDuration(start: Date, end: Date): string {
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    throw new RangeError("End time must be after start time.");
+  }
+
+  const totalMinutes = Math.floor((endMs - startMs) / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  return [hours > 0 ? `${hours}h` : "", minutes > 0 ? `${minutes}m` : ""]
+    .filter(Boolean)
+    .join(" ") || "1m";
 }

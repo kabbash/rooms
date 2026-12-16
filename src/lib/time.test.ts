@@ -6,6 +6,7 @@ import {
   formatOfficeTime,
   formatOfficeDate,
   formatOfficeRange,
+  formatDuration,
   getOfficeLocalDateTime,
   isOfficeDateTimeInPast,
   getAvailableBookingTimes,
@@ -184,6 +185,51 @@ describe("formatOfficeRange", () => {
     const start = new Date("2026-11-23T12:30:00.000Z");
     const end = new Date("2026-11-23T13:30:00.000Z");
 
-    expect(formatOfficeRange(start, end, "Africa/Cairo")).toBe("14:30–15:30");
+    expect(formatOfficeRange(start, end, "Africa/Cairo")).toBe("14:30 – 15:30");
+  });
+});
+
+describe("formatDuration", () => {
+  const start = new Date("2026-12-10T10:00:00.000Z");
+
+  it("formats durations under an hour", () => {
+    expect(formatDuration(start, new Date(start.getTime() + 45 * 60_000))).toBe(
+      "45m",
+    );
+  });
+
+  it("formats exactly one hour without zero minutes", () => {
+    expect(formatDuration(start, new Date(start.getTime() + 60 * 60_000))).toBe(
+      "1h",
+    );
+  });
+
+  it("formats hours and remaining minutes", () => {
+    expect(formatDuration(start, new Date(start.getTime() + 90 * 60_000))).toBe(
+      "1h 30m",
+    );
+  });
+
+  it("rounds a positive sub-minute duration up to one minute", () => {
+    expect(formatDuration(start, new Date(start.getTime() + 1))).toBe("1m");
+  });
+
+  it("does not round a fractional minute up", () => {
+    expect(formatDuration(start, new Date(start.getTime() + 60 * 60_000 + 1))).toBe(
+      "1h",
+    );
+  });
+
+  it.each([
+    { label: "zero", elapsedMs: 0 },
+    { label: "negative", elapsedMs: -60_000 },
+  ])("rejects a $label duration", ({ elapsedMs }) => {
+    expect(() => formatDuration(start, new Date(start.getTime() + elapsedMs))).toThrow(
+      RangeError,
+    );
+  });
+
+  it("rejects invalid dates", () => {
+    expect(() => formatDuration(new Date(Number.NaN), start)).toThrow(RangeError);
   });
 });
