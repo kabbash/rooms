@@ -1,6 +1,12 @@
 import { TZDate } from "@date-fns/tz";
 import { format, addDays, startOfDay } from "date-fns";
 
+export const OFFICE_HOURS = {
+  start: "08:00",
+  end: "20:00",
+  stepMinutes: 15,
+} as const;
+
 export function toOfficeTime(date: Date, tz: string): TZDate {
   return new TZDate(date.getTime(), tz);
 }
@@ -63,8 +69,10 @@ export function getAvailableBookingTimes(
   if (day > officeDate) return getQuarterHourTimes();
 
   const minutes = officeNow.getHours() * 60 + officeNow.getMinutes();
-  const hasSubMinuteTime = officeNow.getSeconds() > 0 || officeNow.getMilliseconds() > 0;
-  const firstAvailableMinute = Math.ceil((minutes + Number(hasSubMinuteTime)) / 15) * 15;
+  const hasSubMinuteTime =
+    officeNow.getSeconds() > 0 || officeNow.getMilliseconds() > 0;
+  const firstAvailableMinute =
+    Math.ceil((minutes + Number(hasSubMinuteTime)) / 15) * 15;
 
   return getQuarterHourTimes().filter((time) => {
     const [hour, minute] = time.split(":").map(Number);
