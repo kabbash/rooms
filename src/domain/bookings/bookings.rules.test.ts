@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { roomStatusAt, isWithinOfficeHours } from "./bookings.rules";
+import {
+  canBook,
+  isValidBookingTime,
+  overlaps,
+  nextBookableSlot,
+  roomStatusAt,
+  isWithinOfficeHours
+} from "./bookings.rules";
 
 type RoomInput = Parameters<typeof roomStatusAt>[0];
-type BookingInput = Parameters<typeof roomStatusAt>[1][number];
+type BookingInput = Parameters<typeof roomStatusAt>[1][number] &
+  Parameters<typeof canBook>[0]["existing"][number];
 
 const at = new Date("2026-12-08T10:00:00");
 
@@ -23,7 +31,389 @@ const booking = (overrides: Partial<BookingInput> = {}): BookingInput => ({
   status: "CONFIRMED",
   holderName: "Ahmed",
   holderPhotoUrl: null,
+  createdById: "user-1",
+  createdAt: new Date("2026-12-08T08:00:00"),
+  updatedAt: new Date("2026-12-08T08:00:00"),
+  cancelledAt: null,
   ...overrides,
+});
+
+type CanBookInput = Parameters<typeof canBook>[0];
+
+const officeDate = (time: string) => new Date(`2026-12-08T${time}:00+02:00`);
+
+const validRoom: CanBookInput["room"] = {
+  id: "r1",
+  code: "ROOM-1",
+  name: "Meeting Room",
+  capacity: 4,
+  bookingType: "WHOLE_ROOM",
+  floorNumber: 1,
+  isActive: true,
+  equipment: [],
+  seats: [],
+};
+
+const validUser: CanBookInput["user"] = {
+  id: "user-1",
+  name: "Employee",
+  email: "employee@example.com",
+  role: "EMPLOYEE",
+};
+
+const validRequest: CanBookInput["request"] = {
+  roomId: "r1",
+  holderId: "user-1",
+  startsAt: officeDate("14:15"),
+  endsAt: officeDate("15:00"),
+};
+
+const validCanBookInput: CanBookInput = {
+  request: validRequest,
+  room: validRoom,
+  existing: [],
+  user: validUser,
+  now: officeDate("14:07"),
+  tz: "Africa/Cairo",
+};
+
+describe("overlaps", () => {
+  const range = (start: string, end: string) => ({
+    startsAt: new Date(`2026-12-08T${start}:00Z`),
+    endsAt: new Date(`2026-12-08T${end}:00Z`),
+  });
+
+  it("returns true when ranges overlap", () => {
+    expect(overlaps(range("09:00", "10:00"), range("09:30", "10:30"))).toBe(
+      true,
+    );
+  });
+
+  it("returns false when ranges touch at the end", () => {
+    expect(overlaps(range("09:00", "10:00"), range("10:00", "11:00"))).toBe(
+      false,
+    );
+  });
+
+  it("returns false when ranges do not overlap", () => {
+    expect(overlaps(range("09:00", "10:00"), range("11:00", "12:00"))).toBe(
+      false,
+    );
+  });
+});
+
+describe("nextBookableSlot", () => {
+  const tz = "Africa/Cairo";
+
+  it("rounds 14:07 up to 14:15", () => {
+    const now = new Date("2026-12-08T12:07:00Z");
+
+    expect(nextBookableSlot(now, tz).toISOString()).toBe(
+      "2026-12-08T12:15:00.000Z",
+    );
+  });
+
+  it("keeps an exact quarter-hour when seconds are zero", () => {
+    const now = new Date("2026-12-08T12:15:00Z");
+
+    expect(nextBookableSlot(now, tz).toISOString()).toBe(
+      "2026-12-08T12:15:00.000Z",
+    );
+  });
+
+  it("moves to the next quarter-hour when seconds are present", () => {
+    const now = new Date("2026-12-08T12:15:01Z");
+
+    expect(nextBookableSlot(now, tz).toISOString()).toBe(
+      "2026-12-08T12:30:00.000Z",
+    );
+  });
+});
+
+describe("isValidBookingTime", () => {
+  const tz = "Africa/Cairo";
+
+  it("accepts a booking between 08:00 and 20:00 on 15-minute slots", () => {
+    expect(
+      isValidBookingTime(officeDate("14:15"), officeDate("15:00"), tz),
+    ).toBe(true);
+  });
+
+  it("rejects a booking starting before 08:00", () => {
+    expect(
+      isValidBookingTime(officeDate("07:45"), officeDate("08:30"), tz),
+    ).toBe(false);
+  });
+
+  it("rejects a booking ending after 20:00", () => {
+    expect(
+      isValidBookingTime(officeDate("19:30"), officeDate("20:15"), tz),
+    ).toBe(false);
+  });
+
+  it("rejects a booking crossing midnight", () => {
+    expect(
+      isValidBookingTime(
+        officeDate("23:30"),
+        new Date("2026-12-08T22:15:00Z"),
+        tz,
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects times outside the 15-minute grid", () => {
+    expect(
+      isValidBookingTime(officeDate("14:10"), officeDate("15:00"), tz),
+    ).toBe(false);
+  });
+
+  it("rejects times containing seconds", () => {
+    const start = new Date("2026-12-08T12:15:30Z");
+
+    expect(isValidBookingTime(start, officeDate("15:00"), tz)).toBe(false);
+  });
+});
+
+describe("canBook", () => {
+  it("allows a valid booking", () => {
+    expect(canBook(validCanBookInput)).toEqual({ ok: true });
+  });
+  it("rejects a booking when the end time is before the start time", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        startsAt: officeDate("15:00"),
+        endsAt: officeDate("14:15"),
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "The end time must be after the start time.",
+    });
+  });
+  it("rejects a booking that ends after 20:00", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        startsAt: officeDate("19:45"),
+        endsAt: officeDate("20:15"),
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "Bookings must be between 08:00 and 20:00.",
+    });
+  });
+  it("rejects a booking that starts before the next bookable slot", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        startsAt: officeDate("14:00"),
+        endsAt: officeDate("14:30"),
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "Pick a start time from 14:15 onward.",
+    });
+  });
+  it("rejects booking an inactive room", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      room: {
+        ...validRoom,
+        isActive: false,
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "This room isn't available for booking.",
+    });
+  });
+  it("rejects a seat-level booking without a seat", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      room: {
+        ...validRoom,
+        bookingType: "SEAT_LEVEL",
+        seats: [
+          {
+            id: "seat-1",
+            roomId: "r1",
+            number: 1,
+            isActive: true,
+            equipment: [],
+          },
+        ],
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "Pick a seat in the Silent Room.",
+    });
+  });
+
+  it("rejects a seat selection for a whole-room booking", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        seatId: "seat-1",
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "Pick a seat in the Silent Room.",
+    });
+  });
+
+  it("allows a whole-room booking when seatId is null", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        seatId: null,
+      },
+    });
+
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("allows an admin to book on behalf of another user", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        holderId: "user-2",
+      },
+      user: {
+        ...validUser,
+        role: "ADMIN",
+      },
+    });
+    expect(result).toEqual({ ok: true });
+  });
+  it("rejects an employee booking on behalf of another user", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      request: {
+        ...validRequest,
+        holderId: "user-2",
+      },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "You can only book for yourself.",
+    });
+  });
+  it("rejects a booking that overlaps an existing confirmed booking", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      existing: [
+        booking({
+          startsAt: officeDate("14:30"),
+          endsAt: officeDate("15:30"),
+        }),
+      ],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "This room is already booked from 14:30 – 15:30.",
+    });
+  });
+  it("allows a booking that overlaps an existing cancelled booking", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      existing: [
+        booking({
+          startsAt: officeDate("14:30"),
+          endsAt: officeDate("15:30"),
+          status: "CANCELLED",
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ ok: true });
+  });
+  it("rejects an overlapping booking for the same seat", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      room: {
+        ...validRoom,
+        bookingType: "SEAT_LEVEL",
+        seats: [
+          {
+            id: "seat-1",
+            roomId: "r1",
+            number: 1,
+            isActive: true,
+            equipment: [],
+          },
+        ],
+      },
+      request: {
+        ...validRequest,
+        seatId: "seat-1",
+      },
+      existing: [
+        booking({
+          seatId: "seat-1",
+          startsAt: officeDate("14:30"),
+          endsAt: officeDate("15:30"),
+        }),
+      ],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "This room is already booked from 14:30 – 15:30.",
+    });
+  });
+  it("rejects a seat booking when the whole room is already booked", () => {
+    const result = canBook({
+      ...validCanBookInput,
+      room: {
+        ...validRoom,
+        bookingType: "SEAT_LEVEL",
+        seats: [
+          {
+            id: "seat-1",
+            roomId: "r1",
+            number: 1,
+            isActive: true,
+            equipment: [],
+          },
+        ],
+      },
+      request: {
+        ...validRequest,
+        seatId: "seat-1",
+      },
+      existing: [
+        booking({
+          seatId: null,
+          startsAt: officeDate("14:30"),
+          endsAt: officeDate("15:30"),
+        }),
+      ],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "This room is already booked from 14:30 – 15:30.",
+    });
+  });
 });
 
 describe("roomStatusAt", () => {

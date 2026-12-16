@@ -1,11 +1,21 @@
-import { toOfficeTime } from "../../lib/time";
-import type { BookingStatus, SeatAvailabilityDto } from "./bookings.types";
+import {
+  OFFICE_HOURS,
+  formatOfficeRange,
+  formatOfficeTime,
+  fromOfficeLocal,
+  getOfficeLocalDateTime,
+  toOfficeTime,
+} from "../../lib/time";
+import type { CurrentUser } from "../auth/auth.types";
+import { canBookOnBehalf } from "../auth/auth.rules";
+import type { Room } from "../rooms/rooms.types";
+import type {
+  Booking,
+  BookingStatus,
+  BookRoomInput,
+  SeatAvailabilityDto,
+} from "./bookings.types";
 
-export const OFFICE_HOURS = {
-  start: "08:00",
-  end: "20:00",
-  stepMinutes: 15,
-} as const;
 
 export function isWithinOfficeHours(at: Date, tz: string): boolean {
   if (Number.isNaN(at.getTime())) {
@@ -52,9 +62,40 @@ export function getOfficeTimeSlots(): string[] {
   return slots;
 }
 
-const OFFICE_START_MINUTES = 9 * 60;
-const OFFICE_END_MINUTES = 18 * 60;
-const TIME_GRID_MINUTES = 30;
+export function overlaps(
+  a: { startsAt: Date; endsAt: Date },
+  b: { startsAt: Date; endsAt: Date },
+): boolean {
+  return a.startsAt < b.endsAt && b.startsAt < a.endsAt;
+}
+
+export function nextBookableSlot(now: Date, tz: string): Date {
+  const officeNow = toOfficeTime(now, tz);
+  const local = getOfficeLocalDateTime(now, tz);
+
+  const currentMinutes =
+    officeNow.getHours() * 60 +
+    officeNow.getMinutes() +
+    (officeNow.getSeconds() > 0 || officeNow.getMilliseconds() > 0 ? 1 : 0);
+
+  const nextMinutes = Math.ceil(currentMinutes / 15) * 15;
+  const dayOffset = Math.floor(nextMinutes / (24 * 60));
+  const minutesInDay = nextMinutes % (24 * 60);
+
+  const [year, month, day] = local.date.split("-").map(Number);
+  const nextDay = new Date(Date.UTC(year!, month! - 1, day! + dayOffset));
+  const nextDate = [
+    nextDay.getUTCFullYear(),
+    String(nextDay.getUTCMonth() + 1).padStart(2, "0"),
+    String(nextDay.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+
+  const time = `${String(Math.floor(minutesInDay / 60)).padStart(2, "0")}:${String(minutesInDay % 60).padStart(2, "0")}`;
+
+  return fromOfficeLocal(nextDate, time, tz);
+}
+
+const TIME_GRID_MINUTES = 15;
 
 export function isValidBookingTime(
   startsAt: Date,
@@ -72,23 +113,144 @@ export function isValidBookingTime(
   const officeStart = toOfficeTime(startsAt, tz);
   const officeEnd = toOfficeTime(endsAt, tz);
 
+  const hasZeroSeconds =
+    officeStart.getSeconds() === 0 &&
+    officeStart.getMilliseconds() === 0 &&
+    officeEnd.getSeconds() === 0 &&
+    officeEnd.getMilliseconds() === 0;
+
   const isSameOfficeDay =
     officeStart.getFullYear() === officeEnd.getFullYear() &&
     officeStart.getMonth() === officeEnd.getMonth() &&
     officeStart.getDate() === officeEnd.getDate();
 
   const startMinutes = officeStart.getHours() * 60 + officeStart.getMinutes();
-
   const endMinutes = officeEnd.getHours() * 60 + officeEnd.getMinutes();
 
   const isOnTimeGrid =
     startMinutes % TIME_GRID_MINUTES === 0 &&
     endMinutes % TIME_GRID_MINUTES === 0;
 
-  const isWithinOfficeHours =
-    startMinutes >= OFFICE_START_MINUTES && endMinutes <= OFFICE_END_MINUTES;
+  const [startHour, startMinute] = OFFICE_HOURS.start.split(":").map(Number);
+  const [endHour, endMinute] = OFFICE_HOURS.end.split(":").map(Number);
 
-  return isSameOfficeDay && isOnTimeGrid && isWithinOfficeHours;
+  const officeStartMinutes = startHour! * 60 + startMinute!;
+  const officeEndMinutes = endHour! * 60 + endMinute!;
+
+  const isWithinOfficeHours =
+    startMinutes >= officeStartMinutes && endMinutes <= officeEndMinutes;
+
+  return (
+    isSameOfficeDay && isOnTimeGrid && hasZeroSeconds && isWithinOfficeHours
+  );
+}
+
+export type CanBookResult = { ok: true } | { ok: false; reason: string };
+
+type CanBookInput = {
+  request: BookRoomInput;
+  room: Room;
+  existing: Booking[];
+  user: CurrentUser;
+  now: Date;
+  tz: string;
+};
+
+export function canBook({
+  request,
+  room,
+  existing,
+  user,
+  now,
+  tz,
+}: CanBookInput): CanBookResult {
+  if (
+    !Number.isFinite(request.startsAt.getTime()) ||
+    !Number.isFinite(request.endsAt.getTime()) ||
+    request.endsAt <= request.startsAt
+  ) {
+    return {
+      ok: false,
+      reason: "The end time must be after the start time.",
+    };
+  }
+
+  if (!isValidBookingTime(request.startsAt, request.endsAt, tz)) {
+    return {
+      ok: false,
+      reason: "Bookings must be between 08:00 and 20:00.",
+    };
+  }
+
+  const earliestStart = nextBookableSlot(now, tz);
+
+  if (request.startsAt < earliestStart) {
+    return {
+      ok: false,
+      reason: `Pick a start time from ${formatOfficeTime(earliestStart, tz)} onward.`,
+    };
+  }
+
+  if (!room.isActive) {
+    return {
+      ok: false,
+      reason: "This room isn't available for booking.",
+    };
+  }
+
+  if (room.bookingType === "SEAT_LEVEL") {
+    const selectedSeat = room.seats.find(
+      (seat) => seat.id === request.seatId && seat.isActive,
+    );
+
+    if (!selectedSeat) {
+      return {
+        ok: false,
+        reason: "Pick a seat in the Silent Room.",
+      };
+    }
+  } else if (request.seatId != null) {
+    return {
+      ok: false,
+      reason: "Pick a seat in the Silent Room.",
+    };
+  }
+
+  if (request.holderId !== user.id && !canBookOnBehalf(user).ok) {
+    return {
+      ok: false,
+      reason: "You can only book for yourself.",
+    };
+  }
+
+  const conflict = existing.find((booking) => {
+    if (
+      booking.roomId !== room.id ||
+      booking.status !== "CONFIRMED" ||
+      !overlaps(request, booking)
+    ) {
+      return false;
+    }
+
+    if (room.bookingType === "SEAT_LEVEL") {
+      return booking.seatId === null || booking.seatId === request.seatId;
+    }
+
+    return true;
+  });
+
+  if (conflict) {
+    return {
+      ok: false,
+      reason: `This room is already booked from ${formatOfficeRange(
+        conflict.startsAt,
+        conflict.endsAt,
+        tz,
+      )}.`,
+    };
+  }
+
+  return { ok: true };
 }
 
 type RoomStatusInput = {
