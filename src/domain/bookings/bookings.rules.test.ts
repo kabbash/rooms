@@ -23,6 +23,7 @@ const room = (overrides: Partial<RoomInput> = {}): RoomInput => ({
 
 const booking = (overrides: Partial<BookingInput> = {}): BookingInput => ({
   id: "b1",
+  title: null,
   roomId: "r1",
   seatId: null,
   holderId: "user-2",

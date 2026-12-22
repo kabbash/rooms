@@ -42,6 +42,7 @@ export type SeatVisualState = SeatAvailabilityState | "selected";
 
 export type Booking = {
   id: string;
+  title: string | null;
   roomId: string;
   seatId: string | null;
   holderId: string;
@@ -56,6 +57,7 @@ export type Booking = {
 
 export type BookingRowDto = {
   id: string;
+  title: string | null;
   roomId: string;
   seatId: string | null;
   holderId: string;
@@ -68,7 +70,13 @@ export const BookRoomInput = z
   .object({
     roomId: z.string().min(1),
     seatId: z.string().min(1).nullish(),
-    holderId: z.string().min(1),
+    holderId: z.string().min(1).optional(),
+    title: z
+      .string()
+      .trim()
+      .max(100)
+      .transform((value) => (value.length === 0 ? null : value))
+      .optional(),
     startsAt: z.date(),
     endsAt: z.date(),
   })

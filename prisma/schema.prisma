@@ -47,6 +47,7 @@ model User {
 
 model Booking {
   id          String        @id @default(cuid())
+  title       String?
   roomId      String
   seatId      String?
   holderId    String

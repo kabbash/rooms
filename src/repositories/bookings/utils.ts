@@ -5,6 +5,7 @@ import { SlotTakenError } from "@/domain/bookings/bookings.types";
 
 export const bookingSelect = {
   id: true,
+  title: true,
   roomId: true,
   seatId: true,
   holderId: true,
@@ -24,6 +25,7 @@ type BookingRow = Prisma.BookingGetPayload<{
 export function toBooking(row: BookingRow): Booking {
   return {
     id: row.id,
+    title: row.title,
     roomId: row.roomId,
     seatId: row.seatId,
     holderId: row.holderId,
