@@ -35,6 +35,24 @@ export type SeatAvailabilityDto =
       holder?: SeatHolderDto;
     };
 
+export type SeatWindowBookingDto = {
+  holderName: string;
+  holderPhotoUrl: string | null;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+export type SeatWindowAvailabilityDto = {
+  id: string;
+  number: number;
+  equipment: {
+    name: string;
+    iconKey: string;
+  }[];
+  status: "FREE" | "HELD" | "YOURS";
+  booking?: SeatWindowBookingDto;
+};
+
 export type SeatAvailabilityState = SeatAvailabilityDto["state"];
 
 /** Visual states for a seat tile; `selected` is derived from the picker's value. */
