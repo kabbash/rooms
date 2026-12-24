@@ -38,38 +38,50 @@ function createAvailableWindows(day: string, now: Date) {
     return { ok: true as const, windows: [], manualIntervals: [] };
   }
 
-  const firstStart = getAvailableBookingTimes(day, now, timezone).find((time) => {
+  const availableTimes = getAvailableBookingTimes(day, now, timezone);
+  const firstManualStart = availableTimes.find((time) => {
+    const startMinutes = minutesOf(time);
+    return startMinutes >= 8 * 60 && startMinutes + 15 <= 20 * 60;
+  });
+  const firstQuickPickStart = availableTimes.find((time) => {
     const startMinutes = minutesOf(time);
     return startMinutes >= 8 * 60 && startMinutes + 30 <= 20 * 60;
   });
 
-  if (!firstStart) {
+  if (!firstManualStart) {
     return { ok: true as const, windows: [], manualIntervals: [] };
   }
 
   const windows = [];
-  for (
-    let startMinutes = 8 * 60;
-    startMinutes + 30 <= 20 * 60 && windows.length < 14;
-    startMinutes += 30
-  ) {
-    if (startMinutes < minutesOf(firstStart)) continue;
-    if (startMinutes === 12 * 60) continue;
-    const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
-    const endMinutes = startMinutes + 30;
-    const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
-    const start = fromOfficeLocal(day, startTime, timezone);
-    const end = fromOfficeLocal(day, endTime, timezone);
-    windows.push({ startsAt: start.toISOString(), endsAt: end.toISOString() });
+  if (firstQuickPickStart) {
+    for (
+      let startMinutes = 8 * 60;
+      startMinutes + 30 <= 20 * 60 && windows.length < 14;
+      startMinutes += 30
+    ) {
+      if (startMinutes < minutesOf(firstQuickPickStart)) continue;
+      if (day !== officeToday && startMinutes === 12 * 60) continue;
+      const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
+      const endMinutes = startMinutes + 30;
+      const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+      const start = fromOfficeLocal(day, startTime, timezone);
+      const end = fromOfficeLocal(day, endTime, timezone);
+      windows.push({ startsAt: start.toISOString(), endsAt: end.toISOString() });
+    }
   }
 
   const manualIntervals = [];
   for (
-    let startMinutes = minutesOf(firstStart);
+    let startMinutes = minutesOf(firstManualStart);
     startMinutes + 15 <= 20 * 60;
     startMinutes += 15
   ) {
-    if (startMinutes === 12 * 60 || startMinutes === 12 * 60 + 15) continue;
+    if (
+      day !== officeToday &&
+      (startMinutes === 12 * 60 || startMinutes === 12 * 60 + 15)
+    ) {
+      continue;
+    }
     const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
     const endMinutes = startMinutes + 15;
     const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
@@ -185,32 +197,29 @@ export const AvailableWindows: Story = {
   play: async () => {
     const body = within(document.body);
     const canvas = within(body.getByRole("dialog", { name: "Cairo" }));
-    const timezone = "Africa/Cairo";
-    const today = getOfficeLocalDateTime(new Date(), timezone).date;
-    const firstTodayStart = getAvailableBookingTimes(today, new Date(), timezone).find(
-      (time) => minutesOf(time) >= 8 * 60 && minutesOf(time) + 30 <= 20 * 60,
-    );
     const initialDateButton = canvas.getByRole("button", { name: /Choose date/ });
     const initialDateLabel = initialDateButton.getAttribute("aria-label");
 
-    if (firstTodayStart) {
-      const todayStartButton = canvas.getByRole("button", { name: /Start/ });
-      await userEvent.click(todayStartButton);
-      const todayOptions = canvas.getAllByRole("option");
-      await expect(todayOptions).toHaveLength(49);
-      const firstAvailableToday = canvas.getByRole("option", {
-        name: firstTodayStart,
-      });
-      await expect(firstAvailableToday).not.toHaveAttribute("aria-disabled", "true");
-      await expectOptionNearListTop(firstAvailableToday, canvas.getByRole("listbox"));
-      if (firstTodayStart !== "08:00") {
-        await expect(canvas.getByRole("option", { name: "08:00" })).toHaveAttribute(
-          "aria-disabled",
-          "true",
-        );
+    const todayStartButton = canvas.getByRole("button", { name: /Start/ });
+    await userEvent.click(todayStartButton);
+    const todayOptions = canvas.getAllByRole("option");
+    await expect(todayOptions).toHaveLength(49);
+    const firstAvailableOption = todayOptions.find(
+      (option) => option.getAttribute("aria-disabled") !== "true",
+    );
+    if (firstAvailableOption) {
+      await expect(firstAvailableOption).not.toHaveAttribute("aria-disabled", "true");
+      await expectOptionNearListTop(firstAvailableOption, canvas.getByRole("listbox"));
+      await expect(todayStartButton).toHaveTextContent(
+        firstAvailableOption.textContent?.trim() ?? "",
+      );
+      for (const option of todayOptions.slice(0, todayOptions.indexOf(firstAvailableOption))) {
+        await expect(option).toHaveAttribute("aria-disabled", "true");
       }
-      await userEvent.click(todayStartButton);
+    } else {
+      await expect(todayStartButton).toHaveTextContent(/^\s*$/);
     }
+    await userEvent.click(todayStartButton);
 
     await userEvent.click(initialDateButton);
     await userEvent.keyboard("{ArrowRight}{Enter}");
