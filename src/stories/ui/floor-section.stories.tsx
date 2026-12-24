@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { OfficeTimezoneProvider } from "@/components/providers/office-timezone-provider";
 import { FloorSection } from "../../components/rooms/floor-section";
 
@@ -67,6 +67,7 @@ const ordinaryRoom = {
 
 export const LiveAvailabilityStatuses: Story = {
   args: {
+    onBookRoom: fn(),
     timezone: "Africa/Cairo",
     floor: {
       floorNumber: 2,
@@ -145,6 +146,19 @@ export const LiveAvailabilityStatuses: Story = {
         },
         {
           ...ordinaryRoom,
+          id: "silent-box",
+          code: "Silent Box 1",
+          displayName: "Silent Box 1",
+          capacityLabel: "1 person",
+          bookingType: "SINGLE_OCCUPANT" as const,
+          status: "AVAILABLE" as const,
+          freeUntil: new Date("2026-12-10T11:00:00.000Z"),
+          currentBooking: [],
+          seats: null,
+          seatAvailability: [],
+        },
+        {
+          ...ordinaryRoom,
           id: "booked-without-booking-details-room",
           displayName: "Booked without details",
           status: "BOOKED" as const,
@@ -156,7 +170,7 @@ export const LiveAvailabilityStatuses: Story = {
       ],
     },
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Free until 14:30")).toBeInTheDocument();
     await expect(canvas.getAllByText("Free all day")).toHaveLength(1);
@@ -174,9 +188,21 @@ export const LiveAvailabilityStatuses: Story = {
     await expect(
       canvas.getByRole("button", { name: "Book Free all day room" }),
     ).toBeInTheDocument();
+    const silentBoxBookButton = canvas.getByRole("button", {
+      name: "Book Silent Box 1",
+    });
+    await expect(silentBoxBookButton).toBeDisabled();
     const bookedRoomWithoutDetails = canvas
       .getByText("Booked without details")
       .closest("article");
     await expect(bookedRoomWithoutDetails).not.toHaveTextContent("Free at");
+
+    await userEvent.click(canvas.getByRole("button", { name: "Book Free until room" }));
+    await expect(args.onBookRoom).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "free-until-room" }),
+      2,
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Pick a seat in Silent Room" }));
+    await expect(within(document.body).findByRole("dialog")).resolves.toBeInTheDocument();
   },
 };
