@@ -156,7 +156,7 @@ export function formatOfficeTime(date: Date, tz: string): string {
 }
 
 export function formatOfficeDate(date: Date, tz: string): string {
-  return format(toOfficeTime(date, tz), "EEE, dd MMM");
+  return format(toOfficeTime(date, tz), "EEEE, dd MMM");
 }
 
 export function formatOfficeRange(start: Date, end: Date, tz: string): string {
@@ -168,7 +168,11 @@ export function formatDuration(start: Date, end: Date): string {
   const startMs = start.getTime();
   const endMs = end.getTime();
 
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+  if (
+    !Number.isFinite(startMs) ||
+    !Number.isFinite(endMs) ||
+    endMs <= startMs
+  ) {
     throw new RangeError("End time must be after start time.");
   }
 
@@ -176,7 +180,9 @@ export function formatDuration(start: Date, end: Date): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
-  return [hours > 0 ? `${hours}h` : "", minutes > 0 ? `${minutes}m` : ""]
-    .filter(Boolean)
-    .join(" ") || "1m";
+  return (
+    [hours > 0 ? `${hours}h` : "", minutes > 0 ? `${minutes}m` : ""]
+      .filter(Boolean)
+      .join(" ") || "1m"
+  );
 }

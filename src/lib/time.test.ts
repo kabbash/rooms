@@ -25,17 +25,27 @@ describe("office-local booking date and time", () => {
   });
 
   it("rejects yesterday but allows today", () => {
-    expect(isOfficeDateTimeInPast("2026-12-08", "23:30", now, "Africa/Cairo")).toBe(true);
-    expect(isOfficeDateTimeInPast("2026-12-09", "14:00", now, "Africa/Cairo")).toBe(false);
+    expect(
+      isOfficeDateTimeInPast("2026-12-08", "23:30", now, "Africa/Cairo"),
+    ).toBe(true);
+    expect(
+      isOfficeDateTimeInPast("2026-12-09", "14:00", now, "Africa/Cairo"),
+    ).toBe(false);
   });
 
   it("rejects a past time today and allows a future time today", () => {
-    expect(isOfficeDateTimeInPast("2026-12-09", "13:30", now, "Africa/Cairo")).toBe(true);
-    expect(isOfficeDateTimeInPast("2026-12-09", "14:30", now, "Africa/Cairo")).toBe(false);
+    expect(
+      isOfficeDateTimeInPast("2026-12-09", "13:30", now, "Africa/Cairo"),
+    ).toBe(true);
+    expect(
+      isOfficeDateTimeInPast("2026-12-09", "14:30", now, "Africa/Cairo"),
+    ).toBe(false);
   });
 
   it("keeps future dates selectable regardless of their time", () => {
-    expect(isOfficeDateTimeInPast("2026-12-10", "08:00", now, "Africa/Cairo")).toBe(false);
+    expect(
+      isOfficeDateTimeInPast("2026-12-10", "08:00", now, "Africa/Cairo"),
+    ).toBe(false);
   });
 
   it("generates 96 options across the full day at 15-minute intervals", () => {
@@ -44,12 +54,17 @@ describe("office-local booking date and time", () => {
     expect(times).toHaveLength(96);
     expect(times[0]).toBe("00:00");
     expect(times.at(-1)).toBe("23:45");
-    expect(times.every((time, index) => {
-      if (index === 0) return true;
-      const [hour, minute] = time.split(":").map(Number);
-      const [previousHour, previousMinute] = times[index - 1]!.split(":").map(Number);
-      return hour! * 60 + minute! - (previousHour! * 60 + previousMinute!) === 15;
-    })).toBe(true);
+    expect(
+      times.every((time, index) => {
+        if (index === 0) return true;
+        const [hour, minute] = time.split(":").map(Number);
+        const [previousHour, previousMinute] =
+          times[index - 1]!.split(":").map(Number);
+        return (
+          hour! * 60 + minute! - (previousHour! * 60 + previousMinute!) === 15
+        );
+      }),
+    ).toBe(true);
   });
 
   it("rounds today's first option up to the next quarter-hour", () => {
@@ -58,13 +73,25 @@ describe("office-local booking date and time", () => {
     const afterBoundary = new Date("2026-12-09T12:15:01.000Z"); // 14:15:01 Cairo
 
     expect(times[0]).toBe("14:00");
-    expect(getAvailableBookingTimes("2026-12-09", betweenBoundaries, "Africa/Cairo")[0]).toBe("14:15");
-    expect(getAvailableBookingTimes("2026-12-09", afterBoundary, "Africa/Cairo")[0]).toBe("14:30");
+    expect(
+      getAvailableBookingTimes(
+        "2026-12-09",
+        betweenBoundaries,
+        "Africa/Cairo",
+      )[0],
+    ).toBe("14:15");
+    expect(
+      getAvailableBookingTimes("2026-12-09", afterBoundary, "Africa/Cairo")[0],
+    ).toBe("14:30");
   });
 
   it("does not include elapsed options today and keeps all options for future dates", () => {
     const today = getAvailableBookingTimes("2026-12-09", now, "Africa/Cairo");
-    const tomorrow = getAvailableBookingTimes("2026-12-10", now, "Africa/Cairo");
+    const tomorrow = getAvailableBookingTimes(
+      "2026-12-10",
+      now,
+      "Africa/Cairo",
+    );
 
     expect(today).not.toContain("13:45");
     expect(today[0]).toBe("14:00");
@@ -72,20 +99,48 @@ describe("office-local booking date and time", () => {
   });
 
   it("requires an end time after the start time", () => {
-    expect(getBookingDateTimeError("2026-12-10", "10:30", "10:30", now, "Africa/Cairo"))
-      .toBe("The end time must be later than the start time.");
-    expect(getBookingDateTimeError("2026-12-10", "10:30", "10:45", now, "Africa/Cairo"))
-      .toBeNull();
+    expect(
+      getBookingDateTimeError(
+        "2026-12-10",
+        "10:30",
+        "10:30",
+        now,
+        "Africa/Cairo",
+      ),
+    ).toBe("The end time must be later than the start time.");
+    expect(
+      getBookingDateTimeError(
+        "2026-12-10",
+        "10:30",
+        "10:45",
+        now,
+        "Africa/Cairo",
+      ),
+    ).toBeNull();
   });
 
   it("revalidates and blocks a start time that passes while the modal is open", () => {
     const beforeSlot = new Date("2026-12-09T12:00:00.000Z"); // 14:00 Cairo
     const afterSlot = new Date("2026-12-09T12:16:00.000Z"); // 14:16 Cairo
 
-    expect(getBookingDateTimeError("2026-12-09", "14:15", "14:30", beforeSlot, "Africa/Cairo"))
-      .toBeNull();
-    expect(getBookingDateTimeError("2026-12-09", "14:15", "14:30", afterSlot, "Africa/Cairo"))
-      .toMatch(/start time has already passed/i);
+    expect(
+      getBookingDateTimeError(
+        "2026-12-09",
+        "14:15",
+        "14:30",
+        beforeSlot,
+        "Africa/Cairo",
+      ),
+    ).toBeNull();
+    expect(
+      getBookingDateTimeError(
+        "2026-12-09",
+        "14:15",
+        "14:30",
+        afterSlot,
+        "Africa/Cairo",
+      ),
+    ).toMatch(/start time has already passed/i);
   });
 });
 
@@ -176,7 +231,7 @@ describe("formatOfficeDate", () => {
   it("formats the date using the expected format", () => {
     const date = new Date("2026-11-23T12:30:00.000Z");
 
-    expect(formatOfficeDate(date, "Africa/Cairo")).toBe("Mon, 23 Nov");
+    expect(formatOfficeDate(date, "Africa/Cairo")).toBe("Monday, 23 Nov");
   });
 });
 
@@ -215,21 +270,23 @@ describe("formatDuration", () => {
   });
 
   it("does not round a fractional minute up", () => {
-    expect(formatDuration(start, new Date(start.getTime() + 60 * 60_000 + 1))).toBe(
-      "1h",
-    );
+    expect(
+      formatDuration(start, new Date(start.getTime() + 60 * 60_000 + 1)),
+    ).toBe("1h");
   });
 
   it.each([
     { label: "zero", elapsedMs: 0 },
     { label: "negative", elapsedMs: -60_000 },
   ])("rejects a $label duration", ({ elapsedMs }) => {
-    expect(() => formatDuration(start, new Date(start.getTime() + elapsedMs))).toThrow(
-      RangeError,
-    );
+    expect(() =>
+      formatDuration(start, new Date(start.getTime() + elapsedMs)),
+    ).toThrow(RangeError);
   });
 
   it("rejects invalid dates", () => {
-    expect(() => formatDuration(new Date(Number.NaN), start)).toThrow(RangeError);
+    expect(() => formatDuration(new Date(Number.NaN), start)).toThrow(
+      RangeError,
+    );
   });
 });
