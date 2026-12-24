@@ -1,5 +1,7 @@
 import {
   Users,
+  User,
+  Info,
   Monitor,
   Plug,
   Keyboard,
@@ -35,6 +37,8 @@ import { cn } from "@/lib/cn";
 
 const iconMap = {
   users: Users,
+  user: User,
+  info: Info,
   monitor: Monitor,
   plug: Plug,
   keyboard: Keyboard,

@@ -63,6 +63,7 @@ export function SelectField(props: SelectFieldProps) {
           options={props.options}
           value={props.value}
           onChange={props.onChange}
+          placeholder={props.placeholder}
           error={props.error}
           disabled={props.disabled}
           icon={props.icon}

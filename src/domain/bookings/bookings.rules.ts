@@ -95,7 +95,108 @@ export function nextBookableSlot(now: Date, tz: string): Date {
   return fromOfficeLocal(nextDate, time, tz);
 }
 
+export type OpenWindow = {
+  startsAt: Date;
+  endsAt: Date;
+};
+
+type OpenWindowsInput = {
+  bookings: Booking[];
+  day: string;
+  now: Date;
+  tz: string;
+  length: 30;
+};
+
+const OPEN_WINDOW_CADENCE_MINUTES = 30;
 const TIME_GRID_MINUTES = 15;
+
+/** Returns unbooked 30-minute windows on the office-aligned schedule. */
+export function openWindows({
+  bookings,
+  day,
+  now,
+  tz,
+  length,
+}: OpenWindowsInput): OpenWindow[] {
+  const today = getOfficeLocalDateTime(now, tz).date;
+  if (day < today) return [];
+
+  const isToday = day === today;
+  const earliestStart = isToday ? nextBookableSlot(now, tz) : null;
+  const toMinutes = (value: string) =>
+    Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const startOfDayMinutes = toMinutes(OFFICE_HOURS.start);
+  const endOfDayMinutes = toMinutes(OFFICE_HOURS.end);
+  const windows: OpenWindow[] = [];
+
+  for (
+    let startMinutes = startOfDayMinutes;
+    startMinutes + length <= endOfDayMinutes;
+    startMinutes += OPEN_WINDOW_CADENCE_MINUTES
+  ) {
+    const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
+    const endMinutes = startMinutes + length;
+    const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+    const window = {
+      startsAt: fromOfficeLocal(day, startTime, tz),
+      endsAt: fromOfficeLocal(day, endTime, tz),
+    };
+
+    if (earliestStart && window.startsAt < earliestStart) continue;
+
+    const isBooked = bookings.some(
+      (booking) =>
+        booking.status === "CONFIRMED" && overlaps(window, booking),
+    );
+
+    if (!isBooked) windows.push(window);
+  }
+
+  return windows;
+}
+
+/** Returns free 15-minute intervals for the manual room-time picker. */
+export function openManualIntervals({
+  bookings,
+  day,
+  now,
+  tz,
+}: Omit<OpenWindowsInput, "length">): OpenWindow[] {
+  const today = getOfficeLocalDateTime(now, tz).date;
+  if (day < today) return [];
+
+  const earliestStart = day === today ? nextBookableSlot(now, tz) : null;
+  const toMinutes = (value: string) =>
+    Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const startOfDayMinutes = toMinutes(OFFICE_HOURS.start);
+  const endOfDayMinutes = toMinutes(OFFICE_HOURS.end);
+  const intervals: OpenWindow[] = [];
+
+  for (
+    let startMinutes = startOfDayMinutes;
+    startMinutes + TIME_GRID_MINUTES <= endOfDayMinutes;
+    startMinutes += TIME_GRID_MINUTES
+  ) {
+    const startTime = `${String(Math.floor(startMinutes / 60)).padStart(2, "0")}:${String(startMinutes % 60).padStart(2, "0")}`;
+    const endMinutes = startMinutes + TIME_GRID_MINUTES;
+    const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+    const interval = {
+      startsAt: fromOfficeLocal(day, startTime, tz),
+      endsAt: fromOfficeLocal(day, endTime, tz),
+    };
+
+    if (earliestStart && interval.startsAt < earliestStart) continue;
+
+    const isBooked = bookings.some(
+      (booking) =>
+        booking.status === "CONFIRMED" && overlaps(interval, booking),
+    );
+    if (!isBooked) intervals.push(interval);
+  }
+
+  return intervals;
+}
 
 export function isValidBookingTime(
   startsAt: Date,
