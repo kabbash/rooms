@@ -9,13 +9,11 @@ export class SlotTakenError extends Error {
   }
 }
 
-/** A person shown on an occupied seat. */
 export type SeatHolderDto = {
   name: string;
   photoUrl?: string | null;
 };
 
-/** Booking-facing seat availability data; selection is temporary UI state. */
 export type SeatAvailabilityDto =
   | {
       id: string;
@@ -37,7 +35,6 @@ export type SeatAvailabilityDto =
 
 export type SeatAvailabilityState = SeatAvailabilityDto["state"];
 
-/** Visual states for a seat tile; `selected` is derived from the picker's value. */
 export type SeatVisualState = SeatAvailabilityState | "selected";
 
 export type Booking = {
@@ -86,3 +83,22 @@ export const BookRoomInput = z
   });
 
 export type BookRoomInput = z.infer<typeof BookRoomInput>;
+
+export type MyBookingDto = {
+  id: string;
+  title: string | null;
+  startsAt: string;
+  endsAt: string;
+  room: {
+    name: string | null;
+    code: string;
+    bookingType: "WHOLE_ROOM" | "SEAT_LEVEL" | "SINGLE_OCCUPANT";
+    floor: {
+      number: number;
+      name: string;
+    };
+  };
+  seat: {
+    number: number;
+  } | null;
+};
