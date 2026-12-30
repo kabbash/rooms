@@ -16,7 +16,6 @@ import type {
   SeatAvailabilityDto,
 } from "./bookings.types";
 
-
 export function isWithinOfficeHours(at: Date, tz: string): boolean {
   if (Number.isNaN(at.getTime())) {
     return false;
@@ -93,6 +92,57 @@ export function nextBookableSlot(now: Date, tz: string): Date {
   const time = `${String(Math.floor(minutesInDay / 60)).padStart(2, "0")}:${String(minutesInDay % 60).padStart(2, "0")}`;
 
   return fromOfficeLocal(nextDate, time, tz);
+}
+
+export type CancelOrEndResult =
+  | { action: "CANCEL" }
+  | { action: "END_NOW"; endsAt: Date }
+  | { action: "NOT_ALLOWED"; reason: string };
+
+export function cancelOrEnd(
+  booking: Booking,
+  user: CurrentUser,
+  now: Date,
+  tz: string,
+): CancelOrEndResult {
+  if (booking.holderId !== user.id) {
+    return {
+      action: "NOT_ALLOWED",
+      reason: "You can only manage own bookings.",
+    };
+  }
+
+  if (booking.status !== "CONFIRMED") {
+    return {
+      action: "NOT_ALLOWED",
+      reason: "This booking is no longr active.",
+    };
+  }
+
+  if (now < booking.startsAt) {
+    return { action: "CANCEL" };
+  }
+
+  if (now >= booking.endsAt) {
+    return {
+      action: "NOT_ALLOWED",
+      reason: "This booking has already ended.",
+    };
+  }
+
+  const nextEnd = nextBookableSlot(new Date(now.getTime() + 1), tz);
+
+  if (nextEnd >= booking.endsAt) {
+    return {
+      action: "NOT_ALLOWED",
+      reason: "There is no remaining time to free.",
+    };
+  }
+
+  return {
+    action: "END_NOW",
+    endsAt: nextEnd,
+  };
 }
 
 const TIME_GRID_MINUTES = 15;

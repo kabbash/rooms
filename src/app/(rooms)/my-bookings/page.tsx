@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BookingRow } from "@/components/bookings/booking-row";
+import { BookingRowWithActions } from "@/components/bookings/booking-row-with-actions";
 import { getMyBookings } from "@/domain/bookings/use-cases/get-my-bookings";
 import { groupMyBookingsByOffice } from "@/domain/bookings/bookings.grouping";
 import { env } from "@/lib/env";
@@ -11,12 +11,9 @@ export const metadata: Metadata = { title: "My bookings" };
 async function MyBookingsContent() {
   const bookings = await getMyBookings();
   const bookingCount = bookings.length;
+  const now = new Date();
 
-  const groups = groupMyBookingsByOffice(
-    bookings,
-    new Date(),
-    env.OFFICE_TIMEZONE,
-  );
+  const groups = groupMyBookingsByOffice(bookings, now, env.OFFICE_TIMEZONE);
 
   return (
     <>
@@ -43,26 +40,32 @@ async function MyBookingsContent() {
               </h2>
 
               <div className="flex flex-col gap-3">
-                {group.bookings.map((booking) => (
-                  <BookingRow
-                    key={booking.id}
-                    room={booking.room.name ?? booking.room.code}
-                    location={`${booking.room.code}. Floor ${booking.room.floor.number}`}
-                    date={formatOfficeDate(
-                      new Date(booking.startsAt),
-                      env.OFFICE_TIMEZONE,
-                    )}
-                    time={`${formatOfficeTime(
-                      new Date(booking.startsAt),
-                      env.OFFICE_TIMEZONE,
-                    )} – ${formatOfficeTime(
-                      new Date(booking.endsAt),
-                      env.OFFICE_TIMEZONE,
-                    )}`}
-                    icon={booking.seat ? "seat" : "room"}
-                    state="upcoming"
-                  />
-                ))}
+                {group.bookings.map((booking) => {
+                  const startsAt = new Date(booking.startsAt);
+                  const endsAt = new Date(booking.endsAt);
+
+                  const state =
+                    now >= startsAt && now < endsAt
+                      ? "in-progress"
+                      : "upcoming";
+
+                  return (
+                    <BookingRowWithActions
+                      key={booking.id}
+                      bookingId={booking.id}
+                      officeTimezone={env.OFFICE_TIMEZONE}
+                      room={booking.room.name?.trim() || booking.room.code}
+                      location={`${booking.room.code} · Floor ${booking.room.floor.number}`}
+                      date={formatOfficeDate(startsAt, env.OFFICE_TIMEZONE)}
+                      time={`${formatOfficeTime(
+                        startsAt,
+                        env.OFFICE_TIMEZONE,
+                      )} – ${formatOfficeTime(endsAt, env.OFFICE_TIMEZONE)}`}
+                      icon={booking.seat ? "seat" : "room"}
+                      state={state}
+                    />
+                  );
+                })}
               </div>
             </section>
           ))}

@@ -214,44 +214,91 @@ export const OfficeDateBounds: Story = {
   play: async () => {
     const canvas = within(document.body);
     const today = getOfficeLocalDateTime(new Date(), "Africa/Cairo").date;
+
     const todayDate = new Date(`${today}T00:00:00Z`);
     const yesterdayDate = new Date(todayDate);
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+
     const tomorrowDate = new Date(todayDate);
     tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+
     await userEvent.click(canvas.getByRole("button", { name: /Choose date:/ }));
-    await expect(canvas.getByRole("gridcell", { name: String(yesterdayDate.getUTCDate()) })).toHaveAttribute("aria-disabled", "true");
-    await expect(canvas.getByRole("gridcell", { name: String(todayDate.getUTCDate()) })).not.toHaveAttribute("aria-disabled", "true");
-    await expect(canvas.getByRole("gridcell", { name: String(tomorrowDate.getUTCDate()) })).not.toHaveAttribute("aria-disabled", "true");
+
+    const getDateCell = (date: Date) => {
+      const cells = canvas.getAllByRole("gridcell", {
+        name: String(date.getUTCDate()),
+      });
+
+      const cell = cells.at(-1);
+
+      if (!cell) {
+        throw new Error("Date cell not found in calendar.");
+      }
+
+      return cell;
+    };
+
+    await expect(getDateCell(yesterdayDate)).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    await expect(getDateCell(todayDate)).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    await expect(getDateCell(tomorrowDate)).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   },
 };
-
 export const TodayTimeOptions: Story = {
   play: async () => {
     const canvas = within(document.body);
     const current = getOfficeLocalDateTime(new Date(), "Africa/Cairo");
     const checkTime = new Date();
-    const availableTimes = getAvailableBookingTimes(current.date, checkTime, "Africa/Cairo");
-    const passedTime = getQuarterHourTimes().find((time) => !availableTimes.includes(time));
+    const availableTimes = getAvailableBookingTimes(
+      current.date,
+      checkTime,
+      "Africa/Cairo",
+    );
+    const passedTime = getQuarterHourTimes().find(
+      (time) => !availableTimes.includes(time),
+    );
 
     await userEvent.click(canvas.getByRole("button", { name: /From/ }));
     if (passedTime) {
-      await expect(canvas.queryByRole("option", { name: passedTime })).not.toBeInTheDocument();
+      await expect(
+        canvas.queryByRole("option", { name: passedTime }),
+      ).not.toBeInTheDocument();
     }
     if (availableTimes[0]) {
-      await expect(canvas.getByRole("option", { name: availableTimes[0] })).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("option", { name: availableTimes[0] }),
+      ).toBeInTheDocument();
     }
   },
 };
 
 export const InvalidDateCannotConfirm: Story = {
   args: {
-    initialValue: { date: "2000-01-01", from: "13:30", to: "17:00", seatNumber: 1 },
+    initialValue: {
+      date: "2000-01-01",
+      from: "13:30",
+      to: "17:00",
+      seatNumber: 1,
+    },
   },
   play: async ({ args }) => {
     const canvas = within(document.body);
-    await expect(canvas.getByRole("alert")).toHaveTextContent(/already passed/i);
-    await expect(canvas.getByRole("button", { name: "Confirm seat" })).toBeDisabled();
+    await expect(canvas.getByRole("alert")).toHaveTextContent(
+      /already passed/i,
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Confirm seat" }),
+    ).toBeDisabled();
     expect(args.onConfirm).not.toHaveBeenCalled();
   },
 };
@@ -270,7 +317,12 @@ export const TakeNextOpenSeat: Story = {
 
 export const ConfirmEnabled: Story = {
   args: {
-    initialValue: { date: futureDate, from: "10:00", to: "10:15", seatNumber: 7 },
+    initialValue: {
+      date: futureDate,
+      from: "10:00",
+      to: "10:15",
+      seatNumber: 7,
+    },
   },
   play: async ({ args }) => {
     const canvas = within(document.body);
