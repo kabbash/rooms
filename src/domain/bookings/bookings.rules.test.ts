@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   canBook,
+  cancelOrEnd,
   isValidBookingTime,
   overlaps,
   nextBookableSlot,
   roomStatusAt,
-  isWithinOfficeHours
+  isWithinOfficeHours,
 } from "./bookings.rules";
 
 type RoomInput = Parameters<typeof roomStatusAt>[0];
@@ -657,5 +658,114 @@ describe("isWithinOfficeHours", () => {
 
   it("rejects invalid dates", () => {
     expect(isWithinOfficeHours(new Date("invalid"), tz)).toBe(false);
+  });
+});
+
+describe("cancelOrEnd", () => {
+  const tz = "Africa/Cairo";
+
+  const holder = {
+    id: "user-2",
+    name: "Ahmed",
+    email: "ahmed@example.com",
+    role: "EMPLOYEE" as const,
+  };
+
+  it("cancels a booking before it starts", () => {
+    const result = cancelOrEnd(
+      booking({
+        startsAt: officeDate("09:00"),
+        endsAt: officeDate("11:00"),
+      }),
+      holder,
+      officeDate("08:45"),
+      tz,
+    );
+
+    expect(result).toEqual({ action: "CANCEL" });
+  });
+
+  it("ends a booking at the next 15-minute slot when it starts", () => {
+    const result = cancelOrEnd(
+      booking({
+        startsAt: officeDate("09:00"),
+        endsAt: officeDate("11:00"),
+      }),
+      holder,
+      officeDate("09:00"),
+      tz,
+    );
+
+    expect(result).toEqual({
+      action: "END_NOW",
+      endsAt: officeDate("09:15"),
+    });
+  });
+
+  it("ends a booking at the next 15-minute slot during the booking", () => {
+    const result = cancelOrEnd(
+      booking({
+        startsAt: officeDate("09:00"),
+        endsAt: officeDate("11:00"),
+      }),
+      holder,
+      officeDate("09:20"),
+      tz,
+    );
+
+    expect(result).toEqual({
+      action: "END_NOW",
+      endsAt: officeDate("09:30"),
+    });
+  });
+
+  it("does not end a booking when the next slot equals its end", () => {
+    const result = cancelOrEnd(
+      booking({
+        startsAt: officeDate("09:00"),
+        endsAt: officeDate("10:30"),
+      }),
+      holder,
+      officeDate("10:20"),
+      tz,
+    );
+
+    expect(result.action).toBe("NOT_ALLOWED");
+  });
+
+  it("does not allow ending a booking that has already ended", () => {
+    const result = cancelOrEnd(
+      booking({
+        startsAt: officeDate("09:00"),
+        endsAt: officeDate("11:00"),
+      }),
+      holder,
+      officeDate("11:00"),
+      tz,
+    );
+
+    expect(result.action).toBe("NOT_ALLOWED");
+  });
+
+  it("does not allow another user to manage the booking", () => {
+    const result = cancelOrEnd(
+      booking(),
+      { ...holder, id: "user-3" },
+      officeDate("09:20"),
+      tz,
+    );
+
+    expect(result.action).toBe("NOT_ALLOWED");
+  });
+
+  it("does not allow managing an already cancelled booking", () => {
+    const result = cancelOrEnd(
+      booking({ status: "CANCELLED" }),
+      holder,
+      officeDate("08:45"),
+      tz,
+    );
+
+    expect(result.action).toBe("NOT_ALLOWED");
   });
 });
