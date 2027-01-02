@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   canBook,
   isValidBookingTime,
+  openManualIntervals,
+  openWindows,
   overlaps,
   nextBookableSlot,
   roomStatusAt,
@@ -41,7 +43,9 @@ const booking = (overrides: Partial<BookingInput> = {}): BookingInput => ({
 
 type CanBookInput = Parameters<typeof canBook>[0];
 
-const officeDate = (time: string) => new Date(`2026-12-08T${time}:00+02:00`);
+const officeDateOn = (day: string, time: string) =>
+  new Date(`${day}T${time}:00+02:00`);
+const officeDate = (time: string) => officeDateOn("2026-12-08", time);
 
 const validRoom: CanBookInput["room"] = {
   id: "r1",
@@ -128,6 +132,226 @@ describe("nextBookableSlot", () => {
     expect(nextBookableSlot(now, tz).toISOString()).toBe(
       "2026-12-08T12:30:00.000Z",
     );
+  });
+});
+
+describe("openWindows", () => {
+  const tz = "Africa/Cairo";
+  const day = "2026-12-08";
+  const futureDay = "2026-12-09";
+  const openWindowsFor = (
+    options: {
+      bookings?: BookingInput[];
+      day?: string;
+      now?: Date;
+    } = {},
+  ) =>
+    openWindows({
+      bookings: options.bookings ?? [],
+      day: options.day ?? day,
+      now: options.now ?? officeDate("07:00"),
+      tz,
+      length: 30,
+    });
+
+  it("returns all 24 windows for an empty future day", () => {
+    const windows = openWindowsFor({ day: futureDay });
+
+    expect(windows).toHaveLength(24);
+    expect(windows[0]).toEqual({
+      startsAt: officeDateOn(futureDay, "08:00"),
+      endsAt: officeDateOn(futureDay, "08:30"),
+    });
+    expect(windows.at(-1)).toEqual({
+      startsAt: officeDateOn(futureDay, "19:30"),
+      endsAt: officeDateOn(futureDay, "20:00"),
+    });
+  });
+
+  it("removes confirmed bookings from the available windows", () => {
+    const windows = openWindowsFor({
+      bookings: [
+        booking({
+          startsAt: officeDate("09:00"),
+          endsAt: officeDate("10:00"),
+        }),
+        booking({
+          id: "cancelled",
+          startsAt: officeDate("10:00"),
+          endsAt: officeDate("11:00"),
+          status: "CANCELLED",
+        }),
+      ],
+    });
+
+    expect(windows).toHaveLength(22);
+    const startsAt = windows.map((window) => window.startsAt.toISOString());
+    expect(startsAt).not.toContain(officeDate("09:00").toISOString());
+    expect(startsAt).not.toContain(officeDate("09:30").toISOString());
+    expect(startsAt).toContain(officeDate("10:00").toISOString());
+  });
+
+  it("starts today at the first 30-minute candidate after the next bookable slot", () => {
+    const windows = openWindowsFor({ day, now: officeDate("14:07") });
+
+    expect(windows[0]?.startsAt).toEqual(officeDate("14:30"));
+  });
+
+  it("keeps a candidate when the next bookable boundary is exactly 14:30", () => {
+    const windows = openWindowsFor({ day, now: officeDate("14:30") });
+
+    expect(windows[0]?.startsAt).toEqual(officeDate("14:30"));
+  });
+
+  it("returns no windows when today's next bookable boundary is 20:00", () => {
+    expect(openWindowsFor({ day, now: officeDate("19:46") })).toEqual([]);
+  });
+
+  it("starts a future day at 08:00 regardless of today's time", () => {
+    const windows = openWindowsFor({
+      day: futureDay,
+      now: officeDate("19:46"),
+    });
+
+    expect(windows[0]?.startsAt).toEqual(officeDateOn(futureDay, "08:00"));
+  });
+
+  it("allows a window when a confirmed booking ends at its start", () => {
+    const windows = openWindowsFor({
+      bookings: [
+        booking({ startsAt: officeDate("08:00"), endsAt: officeDate("08:30") }),
+      ],
+    });
+
+    expect(windows[0]?.startsAt).toEqual(officeDate("08:30"));
+  });
+
+  it("blocks every window overlapped by any part of a confirmed booking", () => {
+    const windows = openWindowsFor({
+      bookings: [
+        booking({ startsAt: officeDate("08:15"), endsAt: officeDate("08:45") }),
+      ],
+    });
+
+    const startsAt = windows.map((window) => window.startsAt.toISOString());
+    expect(startsAt).not.toContain(officeDate("08:00").toISOString());
+    expect(startsAt).not.toContain(officeDate("08:30").toISOString());
+    expect(windows[0]?.startsAt).toEqual(officeDate("09:00"));
+  });
+
+  it("never returns a window ending after 20:00", () => {
+    const windows = openWindowsFor({ day: futureDay });
+
+    expect(windows.at(-1)).toEqual({
+      startsAt: officeDateOn(futureDay, "19:30"),
+      endsAt: officeDateOn(futureDay, "20:00"),
+    });
+    expect(
+      windows.every(
+        (window) => window.endsAt <= officeDateOn(futureDay, "20:00"),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("openManualIntervals", () => {
+  const tz = "Africa/Cairo";
+  const day = "2026-12-08";
+  const futureDay = "2026-12-09";
+  const intervalsFor = (
+    options: {
+      bookings?: BookingInput[];
+      day?: string;
+      now?: Date;
+    } = {},
+  ) =>
+    openManualIntervals({
+      bookings: options.bookings ?? [],
+      day: options.day ?? day,
+      now: options.now ?? officeDate("07:00"),
+      tz,
+    });
+
+  it("returns all 48 quarter-hour intervals for an empty future day", () => {
+    const intervals = intervalsFor({ day: futureDay });
+
+    expect(intervals).toHaveLength(48);
+    expect(intervals[0]).toEqual({
+      startsAt: officeDateOn(futureDay, "08:00"),
+      endsAt: officeDateOn(futureDay, "08:15"),
+    });
+    expect(intervals.at(-1)).toEqual({
+      startsAt: officeDateOn(futureDay, "19:45"),
+      endsAt: officeDateOn(futureDay, "20:00"),
+    });
+  });
+
+  it("keeps 08:00–08:15 free when a confirmed booking starts at 08:20", () => {
+    const intervals = intervalsFor({
+      day: futureDay,
+      bookings: [
+        booking({
+          startsAt: officeDateOn(futureDay, "08:20"),
+          endsAt: officeDateOn(futureDay, "09:00"),
+        }),
+      ],
+    });
+
+    expect(intervals).toContainEqual({
+      startsAt: officeDateOn(futureDay, "08:00"),
+      endsAt: officeDateOn(futureDay, "08:15"),
+    });
+    expect(intervals).not.toContainEqual({
+      startsAt: officeDateOn(futureDay, "08:15"),
+      endsAt: officeDateOn(futureDay, "08:30"),
+    });
+  });
+
+  it("allows an interval starting exactly at the booking end", () => {
+    const intervals = intervalsFor({
+      day: futureDay,
+      bookings: [
+        booking({
+          startsAt: officeDateOn(futureDay, "08:00"),
+          endsAt: officeDateOn(futureDay, "08:15"),
+        }),
+      ],
+    });
+
+    expect(intervals).toContainEqual({
+      startsAt: officeDateOn(futureDay, "08:15"),
+      endsAt: officeDateOn(futureDay, "08:30"),
+    });
+  });
+
+  it("excludes cancelled bookings from manual availability", () => {
+    const intervals = intervalsFor({
+      day: futureDay,
+      bookings: [
+        booking({
+          status: "CANCELLED",
+          startsAt: officeDateOn(futureDay, "08:00"),
+          endsAt: officeDateOn(futureDay, "08:30"),
+        }),
+      ],
+    });
+
+    expect(intervals.slice(0, 2)).toEqual([
+      {
+        startsAt: officeDateOn(futureDay, "08:00"),
+        endsAt: officeDateOn(futureDay, "08:15"),
+      },
+      {
+        startsAt: officeDateOn(futureDay, "08:15"),
+        endsAt: officeDateOn(futureDay, "08:30"),
+      },
+    ]);
+  });
+
+  it("rounds today's first eligible interval up to the office quarter-hour", () => {
+    const intervals = intervalsFor({ now: officeDate("14:07") });
+
+    expect(intervals[0]?.startsAt).toEqual(officeDate("14:15"));
   });
 });
 

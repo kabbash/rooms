@@ -17,9 +17,10 @@ const cardStateByRoomStatus = {
 type FloorSectionProps = {
   floor: FloorDto;
   timezone: string;
+  onBookRoom?: (room: RoomCardDto, floorNumber: number) => void;
 };
 
-export function FloorSection({ floor, timezone }: FloorSectionProps) {
+export function FloorSection({ floor, timezone, onBookRoom }: FloorSectionProps) {
   return (
     <section>
       <h2 className="text-h2">Floor {floor.floorNumber}</h2>
@@ -73,6 +74,11 @@ export function FloorSection({ floor, timezone }: FloorSectionProps) {
               freeUntil={freeUntil}
               booking={booking}
               nextFreeAt={nextFreeAt}
+              onBook={
+                room.bookingType === "WHOLE_ROOM"
+                  ? () => onBookRoom?.(room, floor.floorNumber)
+                  : undefined
+              }
             />
           );
         })}

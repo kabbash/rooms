@@ -8,11 +8,12 @@ import { isWithinOfficeHours } from "@/domain/bookings/bookings.rules";
 import { fromOfficeLocal } from "@/lib/time";
 import { env } from "@/lib/env";
 import { TimeControl } from "@/components/rooms/time-control";
+import { getCurrentUser } from "@/domain/auth/use-cases/get-current-user";
 
 const atSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
 type RoomsPageProps = {
-  searchParams: Promise<{ at?: string | string[] }>;
+  searchParams: Promise<{ at?: string | string[]; book?: string | string[] }>;
 };
 
 export default function RoomsPage({ searchParams }: RoomsPageProps) {
@@ -59,15 +60,26 @@ async function RoomList({ searchParams }: RoomsPageProps) {
     }
   }
 
-  const floors = await getRoomsByFloor(at);
+  const [floors, user] = await Promise.all([getRoomsByFloor(at), getCurrentUser()]);
+  const initialAt = at.getTime() === now.getTime() ? null : at.toISOString();
 
   return (
     <>
       <TimeControl
-        initialAt={at.getTime() === now.getTime() ? null : at.toISOString()}
+        initialAt={initialAt}
         timezone={env.OFFICE_TIMEZONE}
       />
-    <RoomsLiveContent initialFloors={floors} timezone={env.OFFICE_TIMEZONE} />
+      <RoomsLiveContent
+        initialFloors={floors}
+        timezone={env.OFFICE_TIMEZONE}
+        holderName={user?.name ?? null}
+        initialAt={initialAt}
+        initialBookRoomId={
+          typeof params.book === "string" && params.book.trim()
+            ? params.book.trim()
+            : null
+        }
+      />
     </>
   );
 }

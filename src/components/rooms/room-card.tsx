@@ -102,6 +102,7 @@ export function RoomCard({
             <Button
               size="sm"
               variant="primary"
+              disabled={!onBook}
               onClick={onBook}
               aria-label={`Book ${room.displayName}`}
             >

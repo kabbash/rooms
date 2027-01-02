@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import {
   Button,
   Label,
@@ -26,6 +27,7 @@ interface SelectOptionsProps {
   error?: string;
   disabled?: boolean;
   icon?: IconName;
+  placeholder?: string;
   className?: string;
   descriptionId?: string;
   popoverContainer?: Element;
@@ -39,10 +41,13 @@ export function SelectOptions({
   error,
   disabled,
   icon,
+  placeholder,
   className,
   descriptionId,
   popoverContainer,
 }: SelectOptionsProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const listBoxRef = useRef<HTMLDivElement>(null);
   const triggerClassName = cn(
     "flex min-h-12 w-full items-center gap-2 rounded-md border p-3",
     "bg-surface transition-colors",
@@ -52,10 +57,30 @@ export function SelectOptions({
     className,
   );
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const target =
+      options.find((option) => option.value === value && !option.disabled) ??
+      options.find((option) => !option.disabled);
+    if (!target) return;
+
+    const frame = requestAnimationFrame(() => {
+      const listBox = listBoxRef.current;
+      const targetElement = Array.from(
+        listBox?.querySelectorAll<HTMLElement>('[role="option"]') ?? [],
+      ).find((option) => option.textContent?.trim() === target.label);
+      targetElement?.scrollIntoView({ block: "start" });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, options, value]);
+
   return (
     <Select
       aria-describedby={descriptionId}
       isDisabled={disabled}
+      onOpenChange={setIsOpen}
       selectedKey={value}
       onSelectionChange={(key) => onChange?.(key === null ? "" : String(key))}
       isInvalid={Boolean(error)}
@@ -73,7 +98,11 @@ export function SelectOptions({
           />
         )}
 
-        <SelectValue className="min-w-0 flex-1 text-left font-sans text-body-md font-normal leading-6 text-fg" />
+        <SelectValue className="min-w-0 flex-1 text-left font-sans text-body-md font-normal leading-6 text-fg">
+          {({ selectedText }) =>
+            selectedText || (placeholder !== undefined ? placeholder : "Select item")
+          }
+        </SelectValue>
 
         <Icon
           name="chevron-down"
@@ -86,7 +115,10 @@ export function SelectOptions({
         UNSTABLE_portalContainer={popoverContainer}
         className="w-[var(--trigger-width)] rounded-md border border-line bg-surface p-1 shadow-lg"
       >
-        <ListBox className="w-full max-h-60 overflow-auto outline-none">
+        <ListBox
+          ref={listBoxRef}
+          className="w-full max-h-60 overflow-auto outline-none"
+        >
           {options.map((option) => (
             <ListBoxItem
               key={option.value}
