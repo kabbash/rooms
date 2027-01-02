@@ -133,6 +133,18 @@ const noWindows: BookingWindowLoader = async () => ({
   windows: [],
   manualIntervals: [],
 });
+const previewPrefillWindows: BookingWindowLoader = async ({ day }) => ({
+  ok: true,
+  windows: [],
+  manualIntervals: ["08:00", "09:15", "09:30"].map((start) => {
+    const startMinutes = minutesOf(start);
+    const end = `${String(Math.floor((startMinutes + 15) / 60)).padStart(2, "0")}:${String((startMinutes + 15) % 60).padStart(2, "0")}`;
+    return {
+      startsAt: fromOfficeLocal(day, start, "Africa/Cairo").toISOString(),
+      endsAt: fromOfficeLocal(day, end, "Africa/Cairo").toISOString(),
+    };
+  }),
+});
 let resolveLoadingWindows:
   | ((result: Awaited<ReturnType<BookingWindowLoader>>) => void)
   | undefined;
@@ -170,6 +182,30 @@ function ControlledPanel(args: BookingPanelProps) {
         }}
       />
     </OfficeTimezoneProvider>
+  );
+}
+
+function PanelOpenedByBookButton(args: BookingPanelProps) {
+  const [open, setOpen] = useState(false);
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+
+  return (
+    <>
+      <button ref={setTrigger} type="button" onClick={() => setOpen(true)}>
+        Book Cairo
+      </button>
+      <OfficeTimezoneProvider timezone="Africa/Cairo">
+        <BookingPanel
+          {...args}
+          open={open}
+          onOpenChange={(nextOpen) => {
+            args.onOpenChange(nextOpen);
+            setOpen(nextOpen);
+          }}
+          returnFocusTarget={trigger}
+        />
+      </OfficeTimezoneProvider>
+    </>
   );
 }
 
@@ -453,6 +489,43 @@ export const ManualChoicesWithoutHourSuggestion: Story = {
     await userEvent.click(end);
     await userEvent.click(await canvas.findByRole("option", { name: "08:15" }));
     await expect(end).toHaveTextContent("08:15");
+  },
+};
+
+export const PreviewPrefillsStartTime: Story = {
+  args: {
+    initialAt: fromOfficeLocal(previewDate, "09:15", "Africa/Cairo").toISOString(),
+    loadWindows: previewPrefillWindows,
+  },
+  play: async () => {
+    const canvas = within(document.body);
+    await expect(
+      await canvas.findByText("No one-hour windows are available on this date."),
+    ).toBeInTheDocument();
+    const start = canvas.getByRole("button", { name: /Start/ });
+
+    // 08:00 is the default first available time; the distinct preview time wins.
+    await userEvent.click(start);
+    await expect(canvas.getByRole("option", { name: "08:00" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await userEvent.click(start);
+    await expect(start).toHaveTextContent("09:15");
+  },
+};
+
+export const EscapeReturnsFocusToBookButton: Story = {
+  args: { open: false, loadWindows: noWindows },
+  render: (args) => <PanelOpenedByBookButton {...args} />,
+  play: async () => {
+    const canvas = within(document.body);
+    const bookButton = canvas.getByRole("button", { name: "Book Cairo" });
+    await userEvent.click(bookButton);
+    await canvas.findByRole("dialog", { name: "Cairo" });
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("dialog", { name: "Cairo" })).not.toBeInTheDocument();
+    await expect(bookButton).toHaveFocus();
   },
 };
 
