@@ -219,10 +219,29 @@ export const OfficeDateBounds: Story = {
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
     const tomorrowDate = new Date(todayDate);
     tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+    const getDayCell = (date: Date) => {
+      const isOutsideMonth =
+        date.getUTCMonth() !== todayDate.getUTCMonth() ||
+        date.getUTCFullYear() !== todayDate.getUTCFullYear();
+      const cell = canvas
+        .getAllByRole("gridcell", { name: String(date.getUTCDate()) })
+        .find(
+          (candidate) =>
+            Boolean(candidate.querySelector("[data-outside-month]")) ===
+            isOutsideMonth,
+        );
+
+      expect(cell).toBeDefined();
+      return cell!;
+    };
+
     await userEvent.click(canvas.getByRole("button", { name: /Choose date:/ }));
-    await expect(canvas.getByRole("gridcell", { name: String(yesterdayDate.getUTCDate()) })).toHaveAttribute("aria-disabled", "true");
-    await expect(canvas.getByRole("gridcell", { name: String(todayDate.getUTCDate()) })).not.toHaveAttribute("aria-disabled", "true");
-    await expect(canvas.getByRole("gridcell", { name: String(tomorrowDate.getUTCDate()) })).not.toHaveAttribute("aria-disabled", "true");
+    await expect(getDayCell(yesterdayDate)).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(getDayCell(todayDate)).not.toHaveAttribute("aria-disabled", "true");
+    await expect(getDayCell(tomorrowDate)).not.toHaveAttribute("aria-disabled", "true");
   },
 };
 
